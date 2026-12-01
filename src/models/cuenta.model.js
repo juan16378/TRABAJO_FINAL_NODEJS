@@ -2,8 +2,9 @@ const sql = require('../config/database');
 
 class CuentaModel {
 
-    async buscarPorCorreo(correo) {
-        const resultado = await sql`
+    // Buscar cuenta por correo
+    async buscarPorCorreo(correo, db = sql) {
+        const resultado = await db`
             SELECT *
             FROM authentication.cuentas
             WHERE correo = ${correo}
@@ -12,11 +13,36 @@ class CuentaModel {
         return resultado[0];
     }
 
-    async crear(nombre, correo, passwordHash) {
-        const resultado = await sql`
+    // Buscar y bloquear temporalmente la cuenta
+    async buscarPorCorreoBloqueado(correo, db) {
+        const resultado = await db`
+            SELECT *
+            FROM authentication.cuentas
+            WHERE correo = ${correo}
+            FOR UPDATE
+        `;
+
+        return resultado[0];
+    }
+
+    // Crear cuenta
+    async crear(nombre, correo, passwordHash, db = sql) {
+        const resultado = await db`
             INSERT INTO authentication.cuentas
             (nombre, correo, password_hash)
             VALUES (${nombre}, ${correo}, ${passwordHash})
+            RETURNING id, nombre, correo, verificado
+        `;
+
+        return resultado[0];
+    }
+
+    // Verificar cuenta
+    async verificar(id, db = sql) {
+        const resultado = await db`
+            UPDATE authentication.cuentas
+            SET verificado = true
+            WHERE id = ${id}
             RETURNING id, nombre, correo, verificado
         `;
 

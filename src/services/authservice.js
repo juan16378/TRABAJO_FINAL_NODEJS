@@ -1,8 +1,13 @@
 const bcrypt = require('bcryptjs');
+const sql = require('../config/database');
 const CuentaModel = require('../models/cuenta.model');
+const VerificationModel = require('../models/verificationmodel');
+const VerificationService = require('./verificationservice');
+const EmailService = require('./emailservice');
 
 class AuthService {
 
+    // REGISTRAR CUENTA
     async registrar(nombre, correo, password) {
 
         // Validar campos obligatorios
@@ -18,7 +23,6 @@ class AuthService {
             );
         }
 
-        // Normalizar correo y nombre
         correo = correo.trim().toLowerCase();
         nombre = nombre.trim();
 
@@ -53,7 +57,7 @@ class AuthService {
             );
         }
 
-        // Verificar si el correo existe
+        // Comprobar si el correo existe
         const cuenta = await CuentaModel.buscarPorCorreo(correo);
 
         if (cuenta) {
@@ -66,12 +70,215 @@ class AuthService {
         // Proteger contraseña
         const passwordHash = await bcrypt.hash(password, 10);
 
-        // Crear cuenta
-        return await CuentaModel.crear(
+        // Generar código de verificación
+        const verificacion = await VerificationService.generarCodigo();
+
+        let nuevaCuenta;
+
+        try {
+
+            nuevaCuenta = await sql.begin(async (db) => {
+
+                const cuentaCreada = await CuentaModel.crear(
+                    nombre,
+                    correo,
+                    passwordHash,
+                    db
+                );
+
+                await VerificationModel.crear(
+                    cuentaCreada.id,
+                    verificacion.codigoHash,
+                    verificacion.fechaExpiracion,
+                    db
+                );
+
+                return cuentaCreada;
+            });
+
+        } catch (error) {
+
+            if (error.code === '23505') {
+                throw Object.assign(
+                    new Error('El correo ya esta registrado'),
+                    { status: 409 }
+                );
+            }
+
+            throw error;
+        }
+
+        // Enviar correo de verificación
+        await EmailService.enviarVerificacion(
             nombre,
             correo,
-            passwordHash
+            verificacion.codigo
         );
+
+        return nuevaCuenta;
+    }
+
+    // VERIFICAR CUENTA
+    async verificar(correo, codigo) {
+
+        // Validar datos
+        if (
+            typeof correo !== 'string' ||
+            typeof codigo !== 'string' ||
+            !correo.trim() ||
+            !/^\d{6}$/.test(codigo)
+        ) {
+            throw Object.assign(
+                new Error('Correo o codigo invalido'),
+                { status: 400 }
+            );
+        }
+
+        correo = correo.trim().toLowerCase();
+
+        const resultado = await sql.begin(async (db) => {
+
+            // Buscar y bloquear cuenta
+            const cuenta = await CuentaModel.buscarPorCorreoBloqueado(
+                correo,
+                db
+            );
+
+            if (!cuenta || cuenta.verificado) {
+                return { error: 'Cuenta inexistente o ya verificada' };
+            }
+
+            // Buscar último código
+            const verificacion = await VerificationModel.buscarUltimo(
+                cuenta.id,
+                db
+            );
+
+            if (!verificacion || verificacion.usado) {
+                return { error: 'Codigo no disponible' };
+            }
+
+            // Comprobar expiración
+            if (new Date(verificacion.fecha_expiracion) <= new Date()) {
+                return { error: 'El codigo ha expirado' };
+            }
+
+            // Comprobar intentos
+            if (verificacion.intentos >= 5) {
+                return { error: 'Limite de intentos alcanzado' };
+            }
+
+            // Comparar código
+            const codigoValido = await bcrypt.compare(
+                codigo,
+                verificacion.codigo_hash
+            );
+
+            if (!codigoValido) {
+
+                await VerificationModel.aumentarIntentos(
+                    verificacion.id,
+                    db
+                );
+
+                return { error: 'Codigo incorrecto' };
+            }
+
+            // Marcar código como utilizado
+            await VerificationModel.marcarUsado(
+                verificacion.id,
+                db
+            );
+
+            // Verificar cuenta
+            const cuentaVerificada = await CuentaModel.verificar(
+                cuenta.id,
+                db
+            );
+
+            return { cuenta: cuentaVerificada };
+        });
+
+        if (resultado.error) {
+            throw Object.assign(
+                new Error(resultado.error),
+                { status: 400 }
+            );
+        }
+
+        return resultado.cuenta;
+    }
+
+    // REENVIAR CODIGO DE VERIFICACION
+    async reenviarVerificacion(correo) {
+
+        // Validar correo
+        if (typeof correo !== 'string' || !correo.trim()) {
+            throw Object.assign(
+                new Error('Correo obligatorio'),
+                { status: 400 }
+            );
+        }
+
+        correo = correo.trim().toLowerCase();
+
+        const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!regexCorreo.test(correo) || correo.length > 255) {
+            throw Object.assign(
+                new Error('Correo invalido'),
+                { status: 400 }
+            );
+        }
+
+        const resultado = await sql.begin(async (db) => {
+
+            // Buscar y bloquear cuenta
+            const cuenta = await CuentaModel.buscarPorCorreoBloqueado(
+                correo,
+                db
+            );
+
+            if (!cuenta || cuenta.verificado) {
+                return null;
+            }
+
+            // Invalidar códigos anteriores
+            await VerificationModel.invalidarAnteriores(
+                cuenta.id,
+                db
+            );
+
+            // Generar nuevo código
+            const verificacion = await VerificationService.generarCodigo();
+
+            // Guardar nuevo código
+            await VerificationModel.crear(
+                cuenta.id,
+                verificacion.codigoHash,
+                verificacion.fechaExpiracion,
+                db
+            );
+
+            return {
+                nombre: cuenta.nombre,
+                correo: cuenta.correo,
+                codigo: verificacion.codigo
+            };
+        });
+
+        // Enviar nuevo código
+        if (resultado) {
+            await EmailService.enviarVerificacion(
+                resultado.nombre,
+                resultado.correo,
+                resultado.codigo
+            );
+        }
+
+        return {
+            mensaje: 'Si la cuenta existe y no esta verificada, se enviara un nuevo codigo'
+        };
     }
 }
 
