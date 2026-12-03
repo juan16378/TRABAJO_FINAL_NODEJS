@@ -25,6 +25,17 @@ class CuentaModel {
         return resultado[0];
     }
 
+    // Buscar cuenta por ID
+    async buscarPorId(id, db = sql) {
+        const resultado = await db`
+            SELECT id, nombre, correo, verificado, fecha_creacion
+            FROM authentication.cuentas
+            WHERE id = ${id}
+        `;
+
+        return resultado[0];
+    }
+
     // Crear cuenta
     async crear(nombre, correo, passwordHash, db = sql) {
         const resultado = await db`

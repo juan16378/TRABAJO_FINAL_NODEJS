@@ -4,6 +4,7 @@ const CuentaModel = require('../models/cuenta.model');
 const VerificationModel = require('../models/verificationmodel');
 const VerificationService = require('./verificationservice');
 const EmailService = require('./emailservice');
+const JwtService = require('./jwtservice');
 
 class AuthService {
 
@@ -279,6 +280,119 @@ class AuthService {
         return {
             mensaje: 'Si la cuenta existe y no esta verificada, se enviara un nuevo codigo'
         };
+    }
+
+    // INICIAR SESION
+    async login(correo, password) {
+
+        // Validar campos obligatorios
+        if (
+            typeof correo !== 'string' ||
+            typeof password !== 'string' ||
+            !correo.trim() ||
+            !password
+        ) {
+            throw Object.assign(
+                new Error('Correo y contraseña son obligatorios'),
+                { status: 400 }
+            );
+        }
+
+        correo = correo.trim().toLowerCase();
+
+        // Validar correo
+        const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!regexCorreo.test(correo) || correo.length > 255) {
+            throw Object.assign(
+                new Error('Correo invalido'),
+                { status: 400 }
+            );
+        }
+
+        // Buscar cuenta
+        const cuenta = await CuentaModel.buscarPorCorreo(correo);
+
+        if (
+            !cuenta ||
+            !cuenta.password_hash ||
+            Buffer.byteLength(password, 'utf8') > 72
+        ) {
+            throw Object.assign(
+                new Error('Correo o contraseña incorrectos'),
+                { status: 401 }
+            );
+        }
+
+        // Comparar contraseña
+        const passwordValido = await bcrypt.compare(
+            password,
+            cuenta.password_hash
+        );
+
+        if (!passwordValido) {
+            throw Object.assign(
+                new Error('Correo o contraseña incorrectos'),
+                { status: 401 }
+            );
+        }
+
+        // Comprobar verificación
+        if (!cuenta.verificado) {
+            throw Object.assign(
+                new Error('La cuenta no esta verificada'),
+                { status: 403 }
+            );
+        }
+
+        // Generar token JWT
+        const token = JwtService.generarToken(cuenta);
+
+        // Retornar datos de la cuenta
+        return {
+            mensaje: 'Inicio de sesion exitoso',
+            token,
+            cuenta: {
+                id: cuenta.id,
+                nombre: cuenta.nombre,
+                correo: cuenta.correo,
+                verificado: cuenta.verificado
+            }
+        };
+    }
+
+    // OBTENER PERFIL
+    async obtenerPerfil(id) {
+
+        // Validar identificador
+        if (!Number.isInteger(id) || id <= 0) {
+            throw Object.assign(
+                new Error('Sesion invalida'),
+                { status: 401 }
+            );
+        }
+
+        // Buscar cuenta por ID
+        const cuenta = await CuentaModel.buscarPorId(id);
+
+        // Comprobar que la cuenta exista
+        if (!cuenta) {
+            throw Object.assign(
+                new Error('Cuenta no encontrada'),
+                { status: 401 }
+            );
+        }
+
+        // Comprobar que esté verificada
+        if (!cuenta.verificado) {
+            throw Object.assign(
+                new Error('La cuenta no esta verificada'),
+                { status: 403 }
+            );
+        }
+
+        // Retornar información del perfil
+        return cuenta;
     }
 }
 
