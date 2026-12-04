@@ -3,13 +3,19 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
-const sql = require('./config/database');
 
+const sql = require('./config/database');
 const authRoutes = require('./routes/authroutes');
 const errorMiddleware = require('./middlewares/errormiddleware');
 
 const app = express();
+
 const PORT = process.env.PORT || 3001;
+
+// Configuracion del proxy en produccion
+if (process.env.NODE_ENV === 'production') {
+    app.set('trust proxy', 1);
+}
 
 // Middlewares
 app.use(cors());
@@ -29,7 +35,7 @@ app.get('/', (req, res) => {
 // Middleware de errores
 app.use(errorMiddleware);
 
-// Conexion con la base de datos
+// Comprobar conexion con la base de datos
 async function conectarDB() {
     try {
         await sql`SELECT 1`;
@@ -42,8 +48,8 @@ async function conectarDB() {
 }
 
 // Iniciar servidor
-app.listen(PORT, () => {
-    console.log(`Servidor escuchando en http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor escuchando en el puerto ${PORT}`);
 
     conectarDB();
 });
