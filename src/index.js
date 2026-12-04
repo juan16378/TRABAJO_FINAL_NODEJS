@@ -1,0 +1,47 @@
+require('dotenv').config();
+
+const express = require('express');
+const cors = require('cors');
+const sql = require('./config/database');
+
+const usuarioRoutes = require('./routes/usuarioroutes');
+const errorMiddleware = require('./middlewares/errormiddleware');
+
+const app = express();
+
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+// Rutas de usuarios
+app.use('/api/usuarios', usuarioRoutes);
+
+// Ruta principal
+app.get('/', (req, res) => {
+    res.json({
+        mensaje: 'Microservicio de gestion funcionando'
+    });
+});
+
+// Middleware de errores
+app.use(errorMiddleware);
+
+// Comprobar conexion con PostgreSQL
+async function conectarDB() {
+    try {
+        await sql`SELECT 1`;
+
+        console.log('Base de datos conectada correctamente');
+
+    } catch (error) {
+        console.error('Error de conexion:', error.message);
+    }
+}
+
+// Iniciar servidor
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor escuchando en el puerto ${PORT}`);
+
+    conectarDB();
+});
