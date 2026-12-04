@@ -1,22 +1,32 @@
 const express = require('express');
 const AuthController = require('../controllers/authcontroller');
+const OAuthController = require('../controllers/oauthcontroller');
 const authMiddleware = require('../middlewares/authmiddleware');
 
 const router = express.Router();
 
-// Registrar cuenta
+// Autenticacion tradicional
+
 router.post('/registro', AuthController.registrar);
 
-// Verificar cuenta
 router.post('/verificar', AuthController.verificar);
 
-// Reenviar código de verificación
 router.post('/reenviar-verificacion', AuthController.reenviarVerificacion);
 
-// Iniciar sesión
 router.post('/login', AuthController.login);
 
-// Consultar perfil del usuario autenticado
 router.get('/perfil', authMiddleware, AuthController.obtenerPerfil);
+
+// Autenticacion con Google
+
+router.get('/google', OAuthController.iniciarGoogle);
+
+router.get('/google/callback', OAuthController.callbackGoogle);
+
+// Autenticacion OAuth
+
+router.post('/oauth/token', OAuthController.intercambiarCodigo);
+
+router.get('/oauth/resultado', OAuthController.resultado);
 
 module.exports = router;

@@ -2,16 +2,21 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const sql = require('./config/database');
-
-const app = express();
-const PORT = process.env.PORT || 3001;
 
 const authRoutes = require('./routes/authroutes');
 const errorMiddleware = require('./middlewares/errormiddleware');
 
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Middlewares
 app.use(cors());
 app.use(express.json());
+app.use(cookieParser());
+
+// Rutas de autenticacion
 app.use('/api/auth', authRoutes);
 
 // Ruta principal
@@ -24,11 +29,13 @@ app.get('/', (req, res) => {
 // Middleware de errores
 app.use(errorMiddleware);
 
-// Comprobar conexión
+// Conexion con la base de datos
 async function conectarDB() {
     try {
         await sql`SELECT 1`;
+
         console.log('Base de datos conectada correctamente');
+
     } catch (error) {
         console.error('Error de conexion:', error.message);
     }
@@ -37,5 +44,6 @@ async function conectarDB() {
 // Iniciar servidor
 app.listen(PORT, () => {
     console.log(`Servidor escuchando en http://localhost:${PORT}`);
+
     conectarDB();
 });

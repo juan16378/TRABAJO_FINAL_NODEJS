@@ -2,7 +2,6 @@ const sql = require('../config/database');
 
 class CuentaModel {
 
-    // Buscar cuenta por correo
     async buscarPorCorreo(correo, db = sql) {
         const resultado = await db`
             SELECT *
@@ -13,7 +12,6 @@ class CuentaModel {
         return resultado[0];
     }
 
-    // Buscar y bloquear temporalmente la cuenta
     async buscarPorCorreoBloqueado(correo, db) {
         const resultado = await db`
             SELECT *
@@ -25,7 +23,6 @@ class CuentaModel {
         return resultado[0];
     }
 
-    // Buscar cuenta por ID
     async buscarPorId(id, db = sql) {
         const resultado = await db`
             SELECT id, nombre, correo, verificado, fecha_creacion
@@ -36,7 +33,6 @@ class CuentaModel {
         return resultado[0];
     }
 
-    // Crear cuenta
     async crear(nombre, correo, passwordHash, db = sql) {
         const resultado = await db`
             INSERT INTO authentication.cuentas
@@ -48,12 +44,35 @@ class CuentaModel {
         return resultado[0];
     }
 
-    // Verificar cuenta
     async verificar(id, db = sql) {
         const resultado = await db`
             UPDATE authentication.cuentas
             SET verificado = true
             WHERE id = ${id}
+            RETURNING id, nombre, correo, verificado
+        `;
+
+        return resultado[0];
+    }
+
+    async crearOAuth(nombre, correo, db = sql) {
+        const resultado = await db`
+            INSERT INTO authentication.cuentas
+            (nombre, correo, password_hash, verificado)
+            VALUES (${nombre}, ${correo}, NULL, true)
+            RETURNING id, nombre, correo, verificado
+        `;
+
+        return resultado[0];
+    }
+
+    async verificarOAuth(id, db = sql) {
+        const resultado = await db`
+            UPDATE authentication.cuentas
+            SET verificado = true,
+                password_hash = NULL
+            WHERE id = ${id}
+            AND verificado = false
             RETURNING id, nombre, correo, verificado
         `;
 
