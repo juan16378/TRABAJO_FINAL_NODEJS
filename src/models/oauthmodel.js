@@ -72,6 +72,78 @@ class OAuthModel {
 
         return resultado[0];
     }
+
+    // Verificacion del correo OAuth
+
+    async crearVerificacion(
+        usuario,
+        solicitudHash,
+        codigoHash,
+        fechaExpiracion,
+        db = sql
+    ) {
+        const resultado = await db`
+            INSERT INTO authentication.oauth_verificaciones
+            (
+                proveedor,
+                proveedor_id,
+                nombre,
+                correo,
+                solicitud_hash,
+                codigo_hash,
+                fecha_expiracion
+            )
+            VALUES (
+                ${usuario.proveedor},
+                ${usuario.proveedorId},
+                ${usuario.nombre.substring(0, 100)},
+                ${usuario.correo},
+                ${solicitudHash},
+                ${codigoHash},
+                ${fechaExpiracion}
+            )
+            RETURNING id
+        `;
+
+        return resultado[0];
+    }
+
+    async buscarVerificacion(solicitudHash, db = sql) {
+        const resultado = await db`
+            SELECT *
+            FROM authentication.oauth_verificaciones
+            WHERE solicitud_hash = ${solicitudHash}
+            FOR UPDATE
+        `;
+
+        return resultado[0];
+    }
+
+    async aumentarIntentos(id, db = sql) {
+        await db`
+            UPDATE authentication.oauth_verificaciones
+            SET intentos = intentos + 1
+            WHERE id = ${id}
+        `;
+    }
+
+    async marcarVerificacionUsada(id, db = sql) {
+        await db`
+            UPDATE authentication.oauth_verificaciones
+            SET usado = true
+            WHERE id = ${id}
+        `;
+    }
+
+    async invalidarVerificaciones(proveedor, proveedorId, db = sql) {
+        await db`
+            UPDATE authentication.oauth_verificaciones
+            SET usado = true
+            WHERE proveedor = ${proveedor}
+            AND proveedor_id = ${proveedorId}
+            AND usado = false
+        `;
+    }
 }
 
 module.exports = new OAuthModel();
