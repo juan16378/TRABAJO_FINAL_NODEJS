@@ -5,6 +5,7 @@ const cors = require('cors');
 const sql = require('./config/database');
 
 const usuarioRoutes = require('./routes/usuarioroutes');
+const telefonoRoutes = require('./routes/telefonoroutes');
 const errorMiddleware = require('./middlewares/errormiddleware');
 
 const app = express();
@@ -14,8 +15,9 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// Rutas de usuarios
+// Rutas
 app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/telefonos', telefonoRoutes);
 
 // Ruta principal
 app.get('/', (req, res) => {
