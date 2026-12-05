@@ -6,6 +6,7 @@ const sql = require('./config/database');
 
 const usuarioRoutes = require('./routes/usuarioroutes');
 const telefonoRoutes = require('./routes/telefonoroutes');
+const redSocialRoutes = require('./routes/redsocialroutes');
 const errorMiddleware = require('./middlewares/errormiddleware');
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(express.json());
 // Rutas
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/telefonos', telefonoRoutes);
+app.use('/api/redes-sociales', redSocialRoutes);
 
 // Ruta principal
 app.get('/', (req, res) => {
