@@ -1,4 +1,3 @@
-
 # Backend - Gestión de Personal
 
 ## 1. Descripción del proyecto
@@ -27,6 +26,7 @@ Desarrollar un backend que permita gestionar la información del personal, prote
 | EmailJS | Envío de correos de verificación |
 | bcryptjs | Protección de contraseñas y códigos |
 | PDFKit | Generación de documentos PDF |
+| CORS | Configuración de acceso desde diferentes orígenes |
 | Postman | Pruebas de los endpoints |
 | Git y GitHub | Control de versiones |
 
@@ -65,6 +65,8 @@ Los microservicios de gestión y reportes validan el token antes de permitir el 
 
 El microservicio de reportes no tiene conexión directa con la base de datos, ya que obtiene la información mediante solicitudes HTTPS al microservicio de gestión.
 
+Las cuentas utilizadas para iniciar sesión son independientes de las personas registradas en el sistema de gestión.
+
 ## 5. Ramas del repositorio
 
 | Rama | Responsabilidad |
@@ -75,6 +77,8 @@ El microservicio de reportes no tiene conexión directa con la base de datos, ya
 | srv-reportes | Generación y descarga de reportes PDF |
 
 Cada microservicio se desarrolla y despliega desde su propia rama.
+
+Las ramas de los microservicios son independientes y no se fusionan con la rama main.
 
 ## 6. Microservicios desplegados
 
@@ -97,6 +101,8 @@ https://srv-gestion-xgv6.onrender.com
 https://srv-reportes-3l8w.onrender.com
 
 Los microservicios utilizan el plan gratuito de Render, por lo que la primera solicitud puede tardar mientras se inicia el servidor.
+
+Cada microservicio cuenta con una ruta principal GET / para comprobar su funcionamiento.
 
 ## 7. Base de datos
 
@@ -133,6 +139,8 @@ Los archivos se encuentran en la carpeta `parametrization/`.
 | datos_ejemplo.sql | Inserción de datos ficticios para pruebas |
 
 Para configurar una nueva base de datos, ejecutar los archivos en el orden indicado desde el SQL Editor de Supabase.
+
+La conexión desde los microservicios se realiza mediante el paquete postgres, utilizando el Session Pooler de Supabase y una conexión SSL.
 
 ## 8. Instalación local
 
@@ -228,6 +236,8 @@ Para ejecutar los tres microservicios simultáneamente, cada uno debe estar en u
 | FACEBOOK_APP_SECRET | Clave secreta de Facebook |
 | FACEBOOK_REDIRECT_URI | Dirección de retorno de Facebook |
 | APP_REDIRECT_URL | Dirección de retorno del resultado OAuth |
+| CORS_ORIGIN | Orígenes permitidos para realizar solicitudes |
+| NODE_ENV | Entorno de ejecución |
 
 ### Gestión
 
@@ -236,6 +246,8 @@ Para ejecutar los tres microservicios simultáneamente, cada uno debe estar en u
 | PORT | Puerto del servidor |
 | DATABASE_URL | Conexión a PostgreSQL |
 | JWT_SECRET | Clave para validar tokens |
+| CORS_ORIGIN | Orígenes permitidos para realizar solicitudes |
+| NODE_ENV | Entorno de ejecución |
 
 ### Reportes
 
@@ -244,14 +256,50 @@ Para ejecutar los tres microservicios simultáneamente, cada uno debe estar en u
 | PORT | Puerto del servidor |
 | JWT_SECRET | Clave para validar tokens |
 | GESTION_URL | Dirección del microservicio de gestión |
+| CORS_ORIGIN | Orígenes permitidos para realizar solicitudes |
+| NODE_ENV | Entorno de ejecución |
 
 Los tres microservicios deben utilizar el mismo `JWT_SECRET`.
 
-Para las pruebas locales, `GESTION_URL` puede apuntar a `http://localhost:3000`.
+Para las pruebas locales, `GESTION_URL` puede apuntar a:
 
-En producción, se utiliza la dirección HTTPS del microservicio de gestión.
+```env
+GESTION_URL=http://localhost:3000
+```
 
-Las credenciales reales se almacenan en los archivos `.env` y en las variables de entorno de Render. Estos archivos no se incluyen en el repositorio.
+En producción se utiliza:
+
+```env
+GESTION_URL=https://srv-gestion-xgv6.onrender.com
+```
+
+Las credenciales reales se almacenan en los archivos `.env` locales y en las variables de entorno de Render.
+
+Los archivos `.env` no se incluyen en el repositorio.
+
+### Configuración de CORS
+
+Los tres microservicios permiten configurar los orígenes autorizados mediante la variable `CORS_ORIGIN`.
+
+Actualmente se utiliza:
+
+```env
+CORS_ORIGIN=*
+```
+
+Esta configuración permite solicitudes desde cualquier origen.
+
+También se pueden establecer orígenes específicos separados por comas:
+
+```env
+CORS_ORIGIN=http://localhost:8081,http://localhost:5173
+```
+
+La configuración puede modificarse desde las variables de entorno sin cambiar el código fuente.
+
+CORS no reemplaza la autenticación. Los endpoints protegidos siguen requiriendo un JWT válido.
+
+El microservicio de reportes también permite consultar el encabezado Content-Disposition, utilizado para identificar el nombre del archivo PDF.
 
 ## 10. Configuración de Google OAuth
 
@@ -275,6 +323,8 @@ https://trabajo-final-nodejs-lr8q.onrender.com/api/auth/google/callback
 - openid
 - email
 - profile
+
+Las pruebas se realizan con las cuentas autorizadas en la configuración de Google OAuth.
 
 ## 11. Configuración de Facebook OAuth
 
@@ -301,13 +351,23 @@ La aplicación se encuentra en modo de desarrollo, por lo que las pruebas se rea
 
 ### Resultado de autenticación OAuth
 
-La variable `APP_REDIRECT_URL` se encuentra configurada en producción con la siguiente dirección:
+La variable `APP_REDIRECT_URL` en el entorno local utiliza:
+
+http://localhost:3001/api/auth/oauth/resultado
+
+En producción utiliza:
 
 https://trabajo-final-nodejs-lr8q.onrender.com/api/auth/oauth/resultado
 
 El código recibido se intercambia por un JWT mediante el endpoint `/api/auth/oauth/token`.
 
 El JWT no se envía directamente en la URL.
+
+Los códigos de intercambio tienen una duración máxima de cinco minutos y son de un solo uso.
+
+Cuando es necesario comprobar la propiedad del correo electrónico, se solicita una verificación adicional mediante EmailJS.
+
+El sistema permite vincular diferentes proveedores de autenticación a una misma cuenta, evitando registros duplicados por correo electrónico.
 
 ## 12. Configuración de EmailJS
 
@@ -333,6 +393,8 @@ EmailJS se utiliza desde el backend para enviar los códigos de verificación.
 El código de verificación tiene una duración de 15 minutos, es de un solo uso y permite hasta cinco intentos.
 
 El reenvío de un código invalida el código anterior.
+
+Los códigos se almacenan mediante hash para evitar guardar directamente su valor original.
 
 ## 13. Endpoints de autenticación
 
@@ -379,6 +441,23 @@ El reenvío de un código invalida el código anterior.
 }
 ```
 
+### Ejemplo de reenvío de código
+
+```json
+{
+    "correo": "prueba@example.com"
+}
+```
+
+### Verificación adicional de correo OAuth
+
+```json
+{
+    "solicitud": "SOLICITUD_RECIBIDA",
+    "codigo": "CODIGO_RECIBIDO"
+}
+```
+
 ### Intercambio de código OAuth
 
 ```json
@@ -386,6 +465,8 @@ El reenvío de un código invalida el código anterior.
     "codigo": "CODIGO_OAUTH"
 }
 ```
+
+El intercambio del código devuelve el token JWT y la información pública de la cuenta autenticada.
 
 Los datos anteriores son ejemplos y no corresponden a credenciales reales de acceso.
 
@@ -420,6 +501,8 @@ Authorization: Bearer TOKEN
 }
 ```
 
+La consulta individual de un usuario incluye sus teléfonos y perfiles sociales asociados.
+
 ### Teléfonos
 
 | Método | Endpoint | Descripción |
@@ -430,6 +513,18 @@ Authorization: Bearer TOKEN
 | PUT | /api/telefonos/:id | Actualizar teléfono |
 | DELETE | /api/telefonos/:id | Eliminar teléfono |
 
+### Ejemplo de registro de teléfono
+
+```json
+{
+    "usuario_id": 1,
+    "numero": "3101234567",
+    "tipo": "Celular"
+}
+```
+
+Los tipos de teléfono permitidos son Celular, Fijo, Trabajo y Otro.
+
 ### Redes sociales
 
 | Método | Endpoint | Descripción |
@@ -438,6 +533,14 @@ Authorization: Bearer TOKEN
 | POST | /api/redes-sociales | Registrar red social |
 | PUT | /api/redes-sociales/:id | Actualizar red social |
 | DELETE | /api/redes-sociales/:id | Eliminar red social |
+
+### Ejemplo de registro de red social
+
+```json
+{
+    "nombre": "Telegram"
+}
+```
 
 ### Perfiles sociales
 
@@ -449,6 +552,18 @@ Authorization: Bearer TOKEN
 | PUT | /api/perfiles-sociales/:redSocialId/:usuarioId | Actualizar perfil |
 | DELETE | /api/perfiles-sociales/:redSocialId/:usuarioId | Eliminar perfil |
 
+### Ejemplo de registro de perfil social
+
+```json
+{
+    "usuario_id": 1,
+    "red_social_id": 4,
+    "url_perfil": "https://example.com/perfil"
+}
+```
+
+Cada persona puede tener un perfil por cada red social.
+
 ## 15. Endpoints de reportes
 
 | Método | Endpoint | Descripción |
@@ -456,6 +571,14 @@ Authorization: Bearer TOKEN
 | GET | /api/reportes/personas | Generar y descargar reporte PDF |
 
 El reporte requiere un JWT válido.
+
+### Funcionamiento
+
+1. El microservicio recibe y valida el JWT.
+2. Consulta la información del microservicio de gestión.
+3. Organiza los usuarios, teléfonos y perfiles sociales.
+4. Genera el documento mediante PDFKit.
+5. Devuelve el archivo PDF al cliente.
 
 ### Contenido del reporte
 
@@ -467,11 +590,13 @@ El reporte requiere un JWT válido.
 - Fecha de nacimiento.
 - Edad.
 - Ciudad.
-- Teléfonos, tipos y estados.
+- Teléfonos disponibles, tipos y estados.
 - Perfiles sociales.
 - Numeración de páginas.
 
 Cuando una persona no tiene teléfonos o perfiles sociales, se muestra el mensaje "Sin registros".
+
+El servicio contempla la generación de un documento informativo cuando no existen personas activas.
 
 ### Paquete utilizado
 
@@ -487,6 +612,15 @@ El archivo generado se descarga con el nombre:
 
 `reporte_personas_AAAA-MM-DD.pdf`
 
+### Encabezados de respuesta
+
+```text
+Content-Type: application/pdf
+Content-Disposition: attachment
+```
+
+El encabezado Content-Disposition incluye el nombre del archivo generado.
+
 ### Reporte de ejemplo
 
 [Consultar reporte PDF](docs/reporte_ejemplo.pdf)
@@ -496,8 +630,30 @@ El archivo generado se descarga con el nombre:
 | Patrón | Microservicio y archivo | Problema que resuelve | Justificación |
 |---|---|---|---|
 | Repository | Gestión - src/models/usuariomodel.js, telefonomodel.js, redsocialmodel.js y perfilsocialmodel.js | Separación de las consultas SQL y la lógica del negocio | Centraliza el acceso a los datos y facilita el mantenimiento de las consultas |
-| Strategy | Autenticación - src/services/oauthservice.js | Manejo de diferentes proveedores de autenticación | Permite seleccionar el comportamiento correspondiente a Google o Facebook |
+| Strategy | Autenticación - src/services/oauthservice.js, googleservice.js y facebookservice.js | Manejo de diferentes proveedores de autenticación | Permite utilizar diferentes estrategias de autenticación mediante operaciones comunes |
 | Facade | Autenticación - src/services/authservice.js | Coordinación de diferentes operaciones de autenticación | Simplifica el acceso a las operaciones de registro, verificación e inicio de sesión |
+
+### Repository
+
+Los modelos se encargan de realizar las consultas a PostgreSQL, evitando que los controladores tengan que manejar directamente las instrucciones SQL.
+
+También se utiliza en autenticación mediante el archivo `src/models/cuenta.model.js`.
+
+### Strategy
+
+El servicio OAuth selecciona el proveedor correspondiente mediante el método `obtenerProveedor()`.
+
+GoogleService y FacebookService implementan operaciones comunes para generar la URL de autenticación, obtener el token del proveedor y consultar la información del usuario.
+
+Esto permite utilizar diferentes proveedores sin duplicar todo el flujo de autenticación.
+
+### Facade
+
+AuthService ofrece métodos que simplifican las operaciones de autenticación.
+
+Internamente coordina los modelos, las validaciones, el envío de correos, la generación de códigos y la creación de tokens JWT.
+
+Los controladores pueden utilizar estos métodos sin conocer todos los procesos internos.
 
 Estos patrones buscan separar responsabilidades, reducir la dependencia entre componentes y facilitar el mantenimiento del código.
 
@@ -517,19 +673,47 @@ Los microservicios se organizan de acuerdo con sus responsabilidades.
 
 El microservicio de reportes utiliza servicios HTTP para obtener la información en lugar de consultar directamente la base de datos.
 
+### Encapsulamiento
+
+El encapsulamiento se implementa mediante clases con atributos privados, constructores, getters y setters.
+
+| Microservicio | Entidad | Archivo |
+|---|---|---|
+| Autenticación | Cuenta | src/entities/cuenta.js |
+| Gestión | Usuario | src/entities/usuario.js |
+| Gestión | Telefono | src/entities/telefono.js |
+| Gestión | RedSocial | src/entities/redsocial.js |
+| Gestión | PerfilSocial | src/entities/perfilsocial.js |
+
+La clase Cuenta protege los atributos nombre, correo y contraseña mediante campos privados.
+
+Los setters validan la información antes de asignarla y los getters permiten consultar los datos autorizados.
+
+La contraseña no cuenta con un getter público. Su hash se genera mediante el método `generarPasswordHash()`.
+
+El método `toJSON()` de la clase Cuenta devuelve únicamente el nombre y el correo.
+
+La entidad Cuenta se utiliza directamente en AuthService durante el registro.
+
+Las entidades de gestión también validan sus atributos antes de almacenar o actualizar la información.
+
 ## 18. Validaciones
 
 El sistema incluye las siguientes validaciones:
 
 - Correos electrónicos válidos.
+- Normalización de correos mediante trim y conversión a minúsculas.
 - Contraseñas con mínimo ocho caracteres, mayúsculas, minúsculas y números.
+- Contraseñas con un máximo de 72 bytes para bcrypt.
 - Códigos de verificación con vencimiento.
 - Identificadores positivos.
 - Campos obligatorios.
+- Longitudes máximas de los campos.
 - Fechas de nacimiento válidas y no futuras.
 - Teléfonos entre siete y quince dígitos.
+- Prefijo internacional opcional en los teléfonos.
 - Tipos de teléfono permitidos.
-- URLs de perfiles sociales válidas.
+- URLs de perfiles sociales válidas con HTTP o HTTPS.
 - Control de registros duplicados.
 - Validación de relaciones entre tablas.
 - Validación de tokens JWT.
@@ -538,7 +722,13 @@ La edad se calcula automáticamente desde el servidor.
 
 La eliminación de usuarios y teléfonos es lógica mediante el campo `estado`.
 
+Las consultas de gestión excluyen los registros inactivos correspondientes.
+
 Las redes sociales no pueden eliminarse mientras tengan perfiles asociados.
+
+Los perfiles sociales no pueden duplicarse para una misma persona y red social.
+
+Los valores de edad, estado inicial y verificación de cuentas son controlados por el servidor.
 
 ## 19. Seguridad
 
@@ -547,14 +737,25 @@ Las medidas de seguridad implementadas incluyen:
 - Contraseñas protegidas mediante bcrypt.
 - Códigos de verificación almacenados como hash.
 - Tokens JWT firmados mediante HS256.
+- Tiempo de expiración configurable para JWT.
 - Validación del parámetro state en OAuth.
-- Códigos OAuth de un solo uso.
+- Estados OAuth aleatorios y de un solo uso.
+- Códigos OAuth de intercambio con vencimiento.
+- Verificación adicional de correo cuando corresponde.
+- Vinculación de identidades mediante cuentas verificadas.
 - Consultas SQL parametrizadas.
+- Transacciones para operaciones relacionadas.
 - Protección de rutas mediante middleware.
 - Variables de entorno para credenciales.
 - Limitación de solicitudes de autenticación.
-- Campos privados en las entidades de gestión.
+- Campos privados en las entidades de autenticación y gestión.
+- Configuración de CORS mediante variables de entorno.
+- Conexiones HTTPS en producción.
 - Manejo centralizado de errores.
+
+Los tokens JWT no se envían directamente mediante las direcciones URL de OAuth.
+
+Las contraseñas y sus hashes no se incluyen en las respuestas públicas de autenticación.
 
 ## 20. Manejo de errores
 
@@ -566,6 +767,12 @@ Los microservicios utilizan una estructura común para responder errores.
     "detalles": []
 }
 ```
+
+Los controladores utilizan bloques try/catch para enviar los errores al middleware correspondiente.
+
+El middleware centralizado determina el código HTTP y devuelve la respuesta.
+
+Los errores internos del servidor no exponen información privada de la base de datos ni credenciales.
 
 ### Códigos HTTP
 
@@ -582,6 +789,8 @@ Los microservicios utilizan una estructura común para responder errores.
 | 500 | Error interno del servidor |
 | 502 | Error de un servicio externo |
 | 503 | Servicio no disponible |
+
+El microservicio de reportes contempla respuestas de error en formato JSON cuando no puede obtener correctamente la información del microservicio de gestión.
 
 ## 21. Despliegue en Render
 
@@ -616,30 +825,82 @@ Para el entorno de producción se utiliza:
 
 ```env
 NODE_ENV=production
+CORS_ORIGIN=*
 ```
+
+Las variables de entorno se configuran desde la sección Environment de cada microservicio.
+
+Los cambios realizados en las ramas correspondientes permiten actualizar los servicios mediante los despliegues automáticos de Render.
 
 ## 22. Pruebas realizadas
 
-Las pruebas se realizaron mediante Postman y el navegador, utilizando los microservicios desplegados en Render.
+Las pruebas se realizaron mediante Postman y el navegador, utilizando los microservicios en el entorno local y en los despliegues de Render.
+
+### Pruebas de autenticación
 
 | Prueba | Resultado |
 |---|---|
 | Registro de cuenta | Correcto |
+| Registro con correo inválido | 400 Bad Request |
 | Verificación de correo | Correcto |
+| Reenvío de código | Correcto |
 | Inicio de sesión JWT | Correcto |
+| Consulta de perfil autenticado | Correcto |
 | Inicio de sesión con Google | Correcto |
 | Inicio de sesión con Facebook | Correcto |
+| Intercambio de código OAuth por JWT | Correcto |
+| Vinculación de identidades | Correcto |
+| Reutilización de código OAuth | Rechazada |
+| Límite de solicitudes | 429 Too Many Requests |
+
+### Pruebas de gestión
+
+| Prueba | Resultado |
+|---|---|
 | Listar usuarios | Correcto |
+| Consultar usuario individual | Correcto |
 | Registrar usuario | Correcto |
 | Actualizar usuario | Correcto |
 | Eliminar usuario | Correcto |
 | Listar teléfonos | Correcto |
+| Registrar teléfono | Correcto |
+| Actualizar teléfono | Correcto |
+| Eliminar teléfono | Correcto |
 | Listar redes sociales | Correcto |
+| Registrar red social | Correcto |
+| Actualizar red social | Correcto |
+| Eliminar red social sin perfiles | Correcto |
+| Eliminar red social con perfiles | 409 Conflict |
 | Listar perfiles sociales | Correcto |
-| Generación de reporte PDF | Correcto |
+| Registrar perfil social | Correcto |
+| Actualizar perfil social | Correcto |
+| Eliminar perfil social | Correcto |
+| Registrar perfil duplicado | 409 Conflict |
+| Registrar fecha futura | 400 Bad Request |
+| Registrar teléfono inválido | 400 Bad Request |
+| Registrar URL inválida | 400 Bad Request |
 | Acceso sin token | 401 Unauthorized |
+| Acceso con token inválido | 401 Unauthorized |
 
-Las capturas de estas pruebas se encuentran en la carpeta `docs/evidencias/`.
+### Pruebas de reportes
+
+| Prueba | Resultado |
+|---|---|
+| Generación de reporte PDF | Correcto |
+| Descarga del documento | Correcto |
+| Acceso con JWT válido | Correcto |
+| Acceso sin token | 401 Unauthorized |
+| Integración con el microservicio de gestión | Correcto |
+
+### Pruebas finales de integración
+
+Después de implementar el encapsulamiento en autenticación y la configuración de CORS, se realizaron nuevamente las pruebas de registro, verificación de correo, inicio de sesión, Google, Facebook, consulta de usuarios y generación de reportes.
+
+Se comprobó que el JWT obtenido desde autenticación permite acceder a los microservicios de gestión y reportes.
+
+Los escenarios de reporte sin personas activas y caída del microservicio de gestión están contemplados en el código, pero no se realizaron pruebas finales específicas de estos casos.
+
+Las capturas principales de las pruebas se encuentran en la carpeta `docs/evidencias/`.
 
 ## 23. Evidencias
 
@@ -695,7 +956,9 @@ Durante el desarrollo de este proyecto se aplicaron conocimientos de Node.js, Ex
 
 Se desarrollaron tres servicios independientes que permiten autenticar cuentas, gestionar la información del personal y generar reportes PDF.
 
-El proyecto permitió fortalecer los conocimientos sobre desarrollo backend, consumo de servicios externos, validaciones, control de versiones y despliegue de aplicaciones.
+También se implementaron patrones de diseño, encapsulamiento, validaciones, manejo centralizado de errores y configuración mediante variables de entorno.
+
+El proyecto permitió fortalecer los conocimientos sobre desarrollo backend, consumo de servicios externos, control de versiones, integración de microservicios y despliegue de aplicaciones.
 
 ## Autor
 
