@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "evaluacion_backend",
+    "name": "Gestión de Personal",
     "slug": "evaluacion_backend",
     "version": "1.0.0",
+    "scheme": "gestionpersonal",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -18,7 +19,8 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
     },
     "plugins": [
       "expo-router",
