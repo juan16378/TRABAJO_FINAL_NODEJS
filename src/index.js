@@ -7,6 +7,7 @@ const sql = require('./config/database');
 const usuarioRoutes = require('./routes/usuarioroutes');
 const telefonoRoutes = require('./routes/telefonoroutes');
 const redSocialRoutes = require('./routes/redsocialroutes');
+const perfilSocialRoutes = require('./routes/perfilsocialroutes');
 const errorMiddleware = require('./middlewares/errormiddleware');
 
 const app = express();
@@ -16,10 +17,11 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// Rutas
+// Rutas de los modulos
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/telefonos', telefonoRoutes);
 app.use('/api/redes-sociales', redSocialRoutes);
+app.use('/api/perfiles-sociales', perfilSocialRoutes);
 
 // Ruta principal
 app.get('/', (req, res) => {
