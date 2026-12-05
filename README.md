@@ -1,17 +1,17 @@
 
 # Backend - Gestión de Personal
 
-## 1. Descripción
+## 1. Descripción del proyecto
 
 Este proyecto consiste en el desarrollo de un backend para la gestión de personal mediante una arquitectura de microservicios.
 
-El sistema permite registrar cuentas, verificar correos electrónicos, iniciar sesión mediante correo y contraseña, Google o Facebook, administrar la información de las personas y generar reportes en PDF.
+El sistema permite registrar cuentas, verificar correos electrónicos, iniciar sesión mediante correo y contraseña, Google o Facebook, administrar la información de las personas y generar reportes en formato PDF.
 
-Los microservicios se desarrollaron con Node.js y Express, utilizando PostgreSQL en Supabase y Render como plataforma de despliegue.
+Los microservicios fueron desarrollados con Node.js y Express, utilizando PostgreSQL en Supabase y Render como plataforma de despliegue.
 
 ## 2. Objetivo
 
-Desarrollar un backend funcional que permita gestionar la información del personal, proteger el acceso mediante JWT y generar reportes PDF, aplicando validaciones, encapsulamiento, patrones de diseño y manejo de errores.
+Desarrollar un backend que permita gestionar la información del personal, proteger el acceso mediante JWT y generar reportes PDF, aplicando patrones de diseño, validaciones, encapsulamiento y manejo de errores.
 
 ## 3. Tecnologías utilizadas
 
@@ -24,19 +24,19 @@ Desarrollar un backend funcional que permita gestionar la información del perso
 | Render | Despliegue de microservicios |
 | JWT | Autenticación y protección de rutas |
 | OAuth 2.0 | Inicio de sesión con Google y Facebook |
-| EmailJS | Envío de códigos de verificación |
+| EmailJS | Envío de correos de verificación |
 | bcryptjs | Protección de contraseñas y códigos |
 | PDFKit | Generación de documentos PDF |
-| Postman | Pruebas de endpoints |
+| Postman | Pruebas de los endpoints |
 | Git y GitHub | Control de versiones |
 
 ## 4. Arquitectura del sistema
 
-El proyecto está dividido en tres microservicios independientes. Cada uno tiene su propia rama, dependencias, configuración y responsabilidad.
+El sistema está dividido en tres microservicios independientes. Cada uno tiene su propia configuración, dependencias y responsabilidades.
 
 ```mermaid
 flowchart TD
-    A[Cliente - Postman o React Native]
+    A[Cliente]
     B[Microservicio de autenticación]
     C[Microservicio de gestión]
     D[Microservicio de reportes]
@@ -48,8 +48,8 @@ flowchart TD
     J[Documento PDF]
 
     A --> B
-    A --> C
-    A --> D
+    A -->|JWT| C
+    A -->|JWT| D
     B --> E
     B --> G
     B --> H
@@ -59,18 +59,20 @@ flowchart TD
     D --> J
 ```
 
-El microservicio de autenticación genera el JWT. Los microservicios de gestión y reportes verifican el token antes de permitir el acceso a sus recursos.
+El microservicio de autenticación genera los tokens JWT.
 
-El microservicio de reportes no tiene conexión directa con PostgreSQL. Obtiene la información mediante solicitudes HTTPS al microservicio de gestión.
+Los microservicios de gestión y reportes validan el token antes de permitir el acceso a sus recursos.
+
+El microservicio de reportes no tiene conexión directa con la base de datos, ya que obtiene la información mediante solicitudes HTTPS al microservicio de gestión.
 
 ## 5. Ramas del repositorio
 
 | Rama | Responsabilidad |
 |---|---|
-| main | Documentación, scripts SQL, Postman y evidencias |
-| srv-autenticacion | Registro, autenticación y verificación |
-| srv-gestion | Administración de personas y relaciones |
-| srv-reportes | Generación de reportes PDF |
+| main | Documentación, scripts SQL, evidencias y reporte de ejemplo |
+| srv-autenticacion | Registro, autenticación y verificación de cuentas |
+| srv-gestion | Administración de personas, teléfonos y redes sociales |
+| srv-reportes | Generación y descarga de reportes PDF |
 
 Cada microservicio se desarrolla y despliega desde su propia rama.
 
@@ -82,23 +84,23 @@ Cada microservicio se desarrolla y despliega desde su propia rama.
 | Gestión | 3000 | Render |
 | Reportes | 3002 | Render |
 
-### Autenticación
+### Microservicio de autenticación
 
 https://trabajo-final-nodejs-lr8q.onrender.com
 
-### Gestión
+### Microservicio de gestión
 
 https://srv-gestion-xgv6.onrender.com
 
-### Reportes
+### Microservicio de reportes
 
 https://srv-reportes-3l8w.onrender.com
 
-Los servicios utilizan el plan gratuito de Render, por lo que la primera solicitud puede tardar mientras se inicia el servidor.
+Los microservicios utilizan el plan gratuito de Render, por lo que la primera solicitud puede tardar mientras se inicia el servidor.
 
 ## 7. Base de datos
 
-La base de datos se encuentra alojada en Supabase y está organizada en dos esquemas.
+La base de datos se encuentra alojada en Supabase mediante PostgreSQL y está organizada en dos esquemas independientes.
 
 ### Esquema authentication
 
@@ -106,7 +108,7 @@ La base de datos se encuentra alojada en Supabase y está organizada en dos esqu
 |---|---|
 | cuentas | Información de las cuentas registradas |
 | verificaciones | Códigos de verificación de correo |
-| identidades | Identidades de Google y Facebook |
+| identidades | Identidades asociadas a Google y Facebook |
 | oauth_estados | Estados de seguridad de OAuth |
 | oauth_codigos | Códigos de intercambio por JWT |
 | oauth_verificaciones | Verificación adicional de correos OAuth |
@@ -120,34 +122,40 @@ La base de datos se encuentra alojada en Supabase y está organizada en dos esqu
 | red_social | Redes sociales disponibles |
 | perfil_social | Relación entre personas y redes sociales |
 
-Los scripts de creación y los datos ficticios se encuentran en la carpeta `parametrization`.
+### Scripts SQL
+
+Los archivos se encuentran en la carpeta `parametrization/`.
+
+| Archivo | Función |
+|---|---|
+| authentication.sql | Creación del esquema y tablas de autenticación |
+| personal_management.sql | Creación del esquema y tablas de gestión |
+| datos_ejemplo.sql | Inserción de datos ficticios para pruebas |
+
+Para configurar una nueva base de datos, ejecutar los archivos en el orden indicado desde el SQL Editor de Supabase.
 
 ## 8. Instalación local
 
 ### Requisitos
 
-- Node.js 20.12 o superior.
+- Node.js 20.12 o superior. Se recomienda utilizar Node.js 24, versión utilizada durante el desarrollo.
 - NPM.
 - Git.
 - Cuenta de Supabase.
 - Credenciales de Google, Facebook y EmailJS.
-- Postman.
-
-### Clonar el repositorio
-
-```bash
-git clone https://github.com/juan16378/TRABAJO_FINAL_NODEJS.git
-cd TRABAJO_FINAL_NODEJS
-```
+- Postman para realizar pruebas.
 
 ### Microservicio de autenticación
 
 ```bash
-git switch srv-autenticacion
+git clone -b srv-autenticacion https://github.com/juan16378/TRABAJO_FINAL_NODEJS.git srv-autenticacion
+cd srv-autenticacion
 npm ci
 ```
 
-Crear el archivo `.env` utilizando `.env.example` como referencia y ejecutar:
+Crear un archivo `.env` utilizando `.env.example` como referencia.
+
+Iniciar el servidor:
 
 ```bash
 npm start
@@ -159,12 +167,15 @@ http://localhost:3001
 
 ### Microservicio de gestión
 
+Desde otra terminal, ubicarse fuera de la carpeta del servicio anterior.
+
 ```bash
-git switch srv-gestion
+git clone -b srv-gestion https://github.com/juan16378/TRABAJO_FINAL_NODEJS.git srv-gestion
+cd srv-gestion
 npm ci
 ```
 
-Configurar el archivo `.env` correspondiente y ejecutar:
+Configurar el archivo `.env` correspondiente.
 
 ```bash
 npm start
@@ -176,12 +187,15 @@ http://localhost:3000
 
 ### Microservicio de reportes
 
+Desde otra terminal, ubicarse fuera de las carpetas anteriores.
+
 ```bash
-git switch srv-reportes
+git clone -b srv-reportes https://github.com/juan16378/TRABAJO_FINAL_NODEJS.git srv-reportes
+cd srv-reportes
 npm ci
 ```
 
-Configurar el archivo `.env` correspondiente y ejecutar:
+Configurar el archivo `.env` correspondiente.
 
 ```bash
 npm start
@@ -191,7 +205,7 @@ Dirección local:
 
 http://localhost:3002
 
-Para ejecutar los tres servicios simultáneamente se recomienda utilizar tres copias independientes del repositorio, cada una con su rama y archivo `.env`.
+Para ejecutar los tres microservicios simultáneamente, cada uno debe estar en una carpeta independiente y ejecutarse desde su propia terminal.
 
 ## 9. Variables de entorno
 
@@ -202,7 +216,7 @@ Para ejecutar los tres servicios simultáneamente se recomienda utilizar tres co
 | PORT | Puerto del servidor |
 | DATABASE_URL | Conexión a PostgreSQL |
 | JWT_SECRET | Clave para firmar y validar tokens |
-| JWT_EXPIRES_IN | Tiempo de duración del token |
+| JWT_EXPIRES_IN | Duración del token |
 | EMAILJS_SERVICE_ID | Identificador del servicio de correo |
 | EMAILJS_TEMPLATE_ID | Identificador de la plantilla |
 | EMAILJS_PUBLIC_KEY | Clave pública de EmailJS |
@@ -231,9 +245,13 @@ Para ejecutar los tres servicios simultáneamente se recomienda utilizar tres co
 | JWT_SECRET | Clave para validar tokens |
 | GESTION_URL | Dirección del microservicio de gestión |
 
-Los tres microservicios deben utilizar el mismo JWT_SECRET.
+Los tres microservicios deben utilizar el mismo `JWT_SECRET`.
 
-Las credenciales reales se almacenan en los archivos `.env` locales y en las variables de entorno de Render. No se incluyen en el repositorio.
+Para las pruebas locales, `GESTION_URL` puede apuntar a `http://localhost:3000`.
+
+En producción, se utiliza la dirección HTTPS del microservicio de gestión.
+
+Las credenciales reales se almacenan en los archivos `.env` y en las variables de entorno de Render. Estos archivos no se incluyen en el repositorio.
 
 ## 10. Configuración de Google OAuth
 
@@ -244,15 +262,15 @@ Las credenciales reales se almacenan en los archivos `.env` locales y en las var
 5. Configurar las direcciones de retorno autorizadas.
 6. Guardar las credenciales en las variables de entorno.
 
-### Dirección local
+### Dirección de retorno local
 
 http://localhost:3001/api/auth/google/callback
 
-### Dirección de producción
+### Dirección de retorno en producción
 
 https://trabajo-final-nodejs-lr8q.onrender.com/api/auth/google/callback
 
-Los permisos solicitados son:
+### Permisos solicitados
 
 - openid
 - email
@@ -264,22 +282,36 @@ Los permisos solicitados son:
 2. Configurar el inicio de sesión con Facebook.
 3. Habilitar los permisos necesarios.
 4. Configurar la dirección de retorno autorizada.
-5. Guardar el identificador y la clave secreta en las variables de entorno.
+5. Guardar las credenciales en las variables de entorno.
 
-### Dirección de producción
+### Dirección de retorno local
+
+http://localhost:3001/api/auth/facebook/callback
+
+### Dirección de retorno en producción
 
 https://trabajo-final-nodejs-lr8q.onrender.com/api/auth/facebook/callback
 
-Los permisos solicitados son:
+### Permisos solicitados
 
 - email
 - public_profile
 
 La aplicación se encuentra en modo de desarrollo, por lo que las pruebas se realizan con cuentas autorizadas en Meta.
 
+### Resultado de autenticación OAuth
+
+La variable `APP_REDIRECT_URL` se encuentra configurada en producción con la siguiente dirección:
+
+https://trabajo-final-nodejs-lr8q.onrender.com/api/auth/oauth/resultado
+
+El código recibido se intercambia por un JWT mediante el endpoint `/api/auth/oauth/token`.
+
+El JWT no se envía directamente en la URL.
+
 ## 12. Configuración de EmailJS
 
-Para enviar los códigos de verificación se utiliza EmailJS desde el backend.
+EmailJS se utiliza desde el backend para enviar los códigos de verificación.
 
 ### Configuración
 
@@ -287,7 +319,8 @@ Para enviar los códigos de verificación se utiliza EmailJS desde el backend.
 2. Conectar un servicio de correo electrónico.
 3. Crear una plantilla de verificación.
 4. Configurar las variables de la plantilla.
-5. Agregar las credenciales al archivo `.env`.
+5. Habilitar las solicitudes desde aplicaciones que no son navegadores.
+6. Agregar las credenciales a las variables de entorno.
 
 ### Variables de la plantilla
 
@@ -297,7 +330,9 @@ Para enviar los códigos de verificación se utiliza EmailJS desde el backend.
 | to_name | Nombre del destinatario |
 | codigo | Código de verificación |
 
-El código de verificación tiene una duración máxima de 15 minutos y permite hasta cinco intentos.
+El código de verificación tiene una duración de 15 minutos, es de un solo uso y permite hasta cinco intentos.
+
+El reenvío de un código invalida el código anterior.
 
 ## 13. Endpoints de autenticación
 
@@ -326,6 +361,15 @@ El código de verificación tiene una duración máxima de 15 minutos y permite 
 }
 ```
 
+### Ejemplo de verificación
+
+```json
+{
+    "correo": "prueba@example.com",
+    "codigo": "CODIGO_RECIBIDO"
+}
+```
+
 ### Ejemplo de inicio de sesión
 
 ```json
@@ -335,9 +379,25 @@ El código de verificación tiene una duración máxima de 15 minutos y permite 
 }
 ```
 
+### Intercambio de código OAuth
+
+```json
+{
+    "codigo": "CODIGO_OAUTH"
+}
+```
+
+Los datos anteriores son ejemplos y no corresponden a credenciales reales de acceso.
+
 ## 14. Endpoints de gestión
 
 Todas las rutas de gestión requieren un JWT válido.
+
+El token debe enviarse mediante el encabezado:
+
+```text
+Authorization: Bearer TOKEN
+```
 
 ### Usuarios
 
@@ -348,6 +408,17 @@ Todas las rutas de gestión requieren un JWT válido.
 | POST | /api/usuarios | Registrar usuario |
 | PUT | /api/usuarios/:id | Actualizar usuario |
 | DELETE | /api/usuarios/:id | Eliminar usuario |
+
+### Ejemplo de registro de usuario
+
+```json
+{
+    "nombre": "Daniel",
+    "apellido": "Restrepo",
+    "fecha_nacimiento": "2001-05-15",
+    "ciudad": "Copacabana"
+}
+```
 
 ### Teléfonos
 
@@ -384,7 +455,9 @@ Todas las rutas de gestión requieren un JWT válido.
 |---|---|---|
 | GET | /api/reportes/personas | Generar y descargar reporte PDF |
 
-El reporte requiere un JWT válido y contiene:
+El reporte requiere un JWT válido.
+
+### Contenido del reporte
 
 - Título del documento.
 - Fecha y hora de generación.
@@ -398,11 +471,11 @@ El reporte requiere un JWT válido y contiene:
 - Perfiles sociales.
 - Numeración de páginas.
 
-Cuando una persona no tiene teléfonos o perfiles sociales, se muestra el texto "Sin registros".
+Cuando una persona no tiene teléfonos o perfiles sociales, se muestra el mensaje "Sin registros".
 
 ### Paquete utilizado
 
-Se utiliza PDFKit, instalado mediante:
+Para generar el documento se utiliza PDFKit, instalado mediante:
 
 ```bash
 npm install pdfkit
@@ -410,23 +483,27 @@ npm install pdfkit
 
 Este paquete permite generar documentos PDF directamente desde Node.js.
 
-El reporte se descarga con el nombre:
+El archivo generado se descarga con el nombre:
 
 `reporte_personas_AAAA-MM-DD.pdf`
 
+### Reporte de ejemplo
+
+[Consultar reporte PDF](docs/reporte_ejemplo.pdf)
+
 ## 16. Patrones de diseño
 
-| Patrón | Implementación | Finalidad |
-|---|---|---|
-| Repository | Modelos de autenticación y gestión | Separar las consultas SQL de la lógica del negocio |
-| Strategy | Servicio OAuth | Seleccionar el comportamiento de autenticación según Google o Facebook |
-| Facade | Servicio de autenticación | Coordinar el registro, verificación, correo y generación de tokens |
+| Patrón | Microservicio y archivo | Problema que resuelve | Justificación |
+|---|---|---|---|
+| Repository | Gestión - src/models/usuariomodel.js, telefonomodel.js, redsocialmodel.js y perfilsocialmodel.js | Separación de las consultas SQL y la lógica del negocio | Centraliza el acceso a los datos y facilita el mantenimiento de las consultas |
+| Strategy | Autenticación - src/services/oauthservice.js | Manejo de diferentes proveedores de autenticación | Permite seleccionar el comportamiento correspondiente a Google o Facebook |
+| Facade | Autenticación - src/services/authservice.js | Coordinación de diferentes operaciones de autenticación | Simplifica el acceso a las operaciones de registro, verificación e inicio de sesión |
 
-Estos patrones permiten organizar el código, separar responsabilidades y facilitar el mantenimiento del sistema.
+Estos patrones buscan separar responsabilidades, reducir la dependencia entre componentes y facilitar el mantenimiento del código.
 
 ## 17. Organización por capas
 
-Cada microservicio se organiza según sus responsabilidades.
+Los microservicios se organizan de acuerdo con sus responsabilidades.
 
 | Capa | Responsabilidad |
 |---|---|
@@ -438,11 +515,11 @@ Cada microservicio se organiza según sus responsabilidades.
 | Entities | Representar y validar entidades |
 | Config | Configurar conexiones y servicios |
 
-El microservicio de reportes utiliza servicios HTTP en lugar de modelos de base de datos.
+El microservicio de reportes utiliza servicios HTTP para obtener la información en lugar de consultar directamente la base de datos.
 
 ## 18. Validaciones
 
-El sistema implementa las siguientes validaciones:
+El sistema incluye las siguientes validaciones:
 
 - Correos electrónicos válidos.
 - Contraseñas con mínimo ocho caracteres, mayúsculas, minúsculas y números.
@@ -459,13 +536,13 @@ El sistema implementa las siguientes validaciones:
 
 La edad se calcula automáticamente desde el servidor.
 
-La eliminación de usuarios y teléfonos es lógica mediante el campo estado.
+La eliminación de usuarios y teléfonos es lógica mediante el campo `estado`.
 
 Las redes sociales no pueden eliminarse mientras tengan perfiles asociados.
 
 ## 19. Seguridad
 
-Las principales medidas de seguridad implementadas son:
+Las medidas de seguridad implementadas incluyen:
 
 - Contraseñas protegidas mediante bcrypt.
 - Códigos de verificación almacenados como hash.
@@ -508,7 +585,9 @@ Los microservicios utilizan una estructura común para responder errores.
 
 ## 21. Despliegue en Render
 
-Para desplegar cada microservicio:
+Cada microservicio se encuentra desplegado de manera independiente.
+
+### Configuración del despliegue
 
 1. Crear un Web Service en Render.
 2. Conectar el repositorio de GitHub.
@@ -533,29 +612,51 @@ npm start
 
 Render asigna automáticamente el puerto de producción.
 
-## 22. Pruebas con Postman
+Para el entorno de producción se utiliza:
 
-Las pruebas realizadas incluyen:
+```env
+NODE_ENV=production
+```
 
-- Registro de cuentas.
-- Verificación de correo electrónico.
-- Reenvío de códigos.
-- Inicio de sesión con correo y contraseña.
-- Inicio de sesión con Google.
-- Inicio de sesión con Facebook.
-- Consulta del perfil autenticado.
-- CRUD de usuarios.
-- CRUD de teléfonos.
-- CRUD de redes sociales.
-- CRUD de perfiles sociales.
-- Validación de datos incorrectos.
-- Control de registros duplicados.
-- Protección de rutas mediante JWT.
-- Generación y descarga de reportes PDF.
+## 22. Pruebas realizadas
 
-La colección de Postman se encuentra en la carpeta `postman`.
+Las pruebas se realizaron mediante Postman y el navegador, utilizando los microservicios desplegados en Render.
 
-## 23. Estructura de la rama main
+| Prueba | Resultado |
+|---|---|
+| Registro de cuenta | Correcto |
+| Verificación de correo | Correcto |
+| Inicio de sesión JWT | Correcto |
+| Inicio de sesión con Google | Correcto |
+| Inicio de sesión con Facebook | Correcto |
+| Listar usuarios | Correcto |
+| Registrar usuario | Correcto |
+| Actualizar usuario | Correcto |
+| Eliminar usuario | Correcto |
+| Listar teléfonos | Correcto |
+| Listar redes sociales | Correcto |
+| Listar perfiles sociales | Correcto |
+| Generación de reporte PDF | Correcto |
+| Acceso sin token | 401 Unauthorized |
+
+Las capturas de estas pruebas se encuentran en la carpeta `docs/evidencias/`.
+
+## 23. Evidencias
+
+Las evidencias incluyen:
+
+- Registro y verificación de cuentas.
+- Inicio de sesión con correo, Google y Facebook.
+- Recepción del correo de verificación.
+- Operaciones de gestión de personal.
+- Generación de reportes PDF.
+- Validación de acceso sin token.
+- Despliegue de los tres microservicios.
+- Panel de administración de Render.
+
+[Consultar evidencias](docs/evidencias/)
+
+## 24. Estructura de la rama main
 
 ```text
 main/
@@ -564,25 +665,33 @@ main/
 │   ├── authentication.sql
 │   ├── personal_management.sql
 │   └── datos_ejemplo.sql
-├── postman/
 └── docs/
     ├── evidencias/
+    │   ├── 01-registro-cuenta.png
+    │   ├── 02-verificacion-correo.png
+    │   ├── 03-login-jwt.png
+    │   ├── 04-login-google.png
+    │   ├── 05-login-facebook.png
+    │   ├── 06-listar-usuarios.png
+    │   ├── 07-registrar-usuario.png
+    │   ├── 08-actualizar-usuario.png
+    │   ├── 09-eliminar-usuario.png
+    │   ├── 10-listar-telefonos.png
+    │   ├── 11-listar-redes-sociales.png
+    │   ├── 12-listar-perfiles-sociales.png
+    │   ├── 13-reporte-pdf.png
+    │   ├── 14-acceso-sin-token.png
+    │   ├── Microservicio de autenticación.png
+    │   ├── Microservicio de gestión.png
+    │   ├── Microservicio de reportes.png
+    │   ├── Panel de Render.png
+    │   └── correo-verificacion.png
     └── reporte_ejemplo.pdf
 ```
 
-## 24. Evidencias
-
-Las capturas del desarrollo, las pruebas y los despliegues se encuentran en:
-
-`docs/evidencias/`
-
-El reporte generado desde el sistema desplegado se encuentra en:
-
-`docs/reporte_ejemplo.pdf`
-
 ## 25. Conclusión
 
-Durante el desarrollo de este proyecto se aplicaron conocimientos de Node.js, Express, PostgreSQL, autenticación, seguridad, patrones de diseño y arquitectura de microservicios.
+Durante el desarrollo de este proyecto se aplicaron conocimientos de Node.js, Express, PostgreSQL, autenticación, seguridad y arquitectura de microservicios.
 
 Se desarrollaron tres servicios independientes que permiten autenticar cuentas, gestionar la información del personal y generar reportes PDF.
 
@@ -590,7 +699,7 @@ El proyecto permitió fortalecer los conocimientos sobre desarrollo backend, con
 
 ## Autor
 
-Juan José Rodríguez
+**Juan José Rodríguez**
 
 Aprendiz de Análisis y Desarrollo de Software
 
