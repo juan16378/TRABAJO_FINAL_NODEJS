@@ -1,7 +1,10 @@
 const bcrypt = require('bcryptjs');
 const sql = require('../config/database');
+
+const Cuenta = require('../entities/cuenta');
 const CuentaModel = require('../models/cuenta.model');
 const VerificationModel = require('../models/verificationmodel');
+
 const VerificationService = require('./verificationservice');
 const EmailService = require('./emailservice');
 const JwtService = require('./jwtservice');
@@ -11,78 +14,42 @@ class AuthService {
     // REGISTRAR CUENTA
     async registrar(nombre, correo, password) {
 
-        // Validar campos obligatorios
-        if (
-            typeof nombre !== 'string' ||
-            typeof correo !== 'string' ||
-            typeof password !== 'string' ||
-            !nombre || !correo || !password
-        ) {
-            throw Object.assign(
-                new Error('Todos los campos son obligatorios y deben ser textos'),
-                { status: 400 }
-            );
-        }
-
-        correo = correo.trim().toLowerCase();
-        nombre = nombre.trim();
-
-        // Validar nombre
-        if (!nombre || nombre.length > 100) {
-            throw Object.assign(
-                new Error('Nombre invalido'),
-                { status: 400 }
-            );
-        }
-
-        // Validar correo
-        const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!regexCorreo.test(correo) || correo.length > 255) {
-            throw Object.assign(
-                new Error('Correo invalido'),
-                { status: 400 }
-            );
-        }
-
-        // Validar contraseña
-        const regexPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
-
-        if (
-            !regexPassword.test(password) ||
-            Buffer.byteLength(password, 'utf8') > 72
-        ) {
-            throw Object.assign(
-                new Error('Contraseña invalida'),
-                { status: 400 }
-            );
-        }
+        // Crear cuenta y validar sus atributos
+        const nuevaCuenta = new Cuenta(
+            nombre,
+            correo,
+            password
+        );
 
         // Comprobar si el correo existe
-        const cuenta = await CuentaModel.buscarPorCorreo(correo);
+        const cuentaExistente = await CuentaModel.buscarPorCorreo(
+            nuevaCuenta.correo
+        );
 
-        if (cuenta) {
+        if (cuentaExistente) {
             throw Object.assign(
                 new Error('El correo ya esta registrado'),
                 { status: 409 }
             );
         }
 
-        // Proteger contraseña
-        const passwordHash = await bcrypt.hash(password, 10);
+        // Generar el hash de la contraseña
+        const passwordHash =
+            await nuevaCuenta.generarPasswordHash();
 
         // Generar código de verificación
-        const verificacion = await VerificationService.generarCodigo();
+        const verificacion =
+            await VerificationService.generarCodigo();
 
-        let nuevaCuenta;
+        let cuentaRegistrada;
 
         try {
 
-            nuevaCuenta = await sql.begin(async (db) => {
+            cuentaRegistrada = await sql.begin(async (db) => {
 
                 const cuentaCreada = await CuentaModel.crear(
-                    nombre,
-                    correo,
+                    nuevaCuenta.nombre,
+                    nuevaCuenta.correo,
                     passwordHash,
                     db
                 );
@@ -111,12 +78,12 @@ class AuthService {
 
         // Enviar correo de verificación
         await EmailService.enviarVerificacion(
-            nombre,
-            correo,
+            nuevaCuenta.nombre,
+            nuevaCuenta.correo,
             verificacion.codigo
         );
 
-        return nuevaCuenta;
+        return cuentaRegistrada;
     }
 
     // VERIFICAR CUENTA
@@ -137,6 +104,18 @@ class AuthService {
 
         correo = correo.trim().toLowerCase();
 
+        const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            !regexCorreo.test(correo) ||
+            correo.length > 255
+        ) {
+            throw Object.assign(
+                new Error('Correo invalido'),
+                { status: 400 }
+            );
+        }
+
         const resultado = await sql.begin(async (db) => {
 
             // Buscar y bloquear cuenta
@@ -146,7 +125,9 @@ class AuthService {
             );
 
             if (!cuenta || cuenta.verificado) {
-                return { error: 'Cuenta inexistente o ya verificada' };
+                return {
+                    error: 'Cuenta inexistente o ya verificada'
+                };
             }
 
             // Buscar último código
@@ -156,17 +137,25 @@ class AuthService {
             );
 
             if (!verificacion || verificacion.usado) {
-                return { error: 'Codigo no disponible' };
+                return {
+                    error: 'Codigo no disponible'
+                };
             }
 
             // Comprobar expiración
-            if (new Date(verificacion.fecha_expiracion) <= new Date()) {
-                return { error: 'El codigo ha expirado' };
+            if (
+                new Date(verificacion.fecha_expiracion) <= new Date()
+            ) {
+                return {
+                    error: 'El codigo ha expirado'
+                };
             }
 
             // Comprobar intentos
             if (verificacion.intentos >= 5) {
-                return { error: 'Limite de intentos alcanzado' };
+                return {
+                    error: 'Limite de intentos alcanzado'
+                };
             }
 
             // Comparar código
@@ -182,7 +171,9 @@ class AuthService {
                     db
                 );
 
-                return { error: 'Codigo incorrecto' };
+                return {
+                    error: 'Codigo incorrecto'
+                };
             }
 
             // Marcar código como utilizado
@@ -197,7 +188,9 @@ class AuthService {
                 db
             );
 
-            return { cuenta: cuentaVerificada };
+            return {
+                cuenta: cuentaVerificada
+            };
         });
 
         if (resultado.error) {
@@ -214,7 +207,10 @@ class AuthService {
     async reenviarVerificacion(correo) {
 
         // Validar correo
-        if (typeof correo !== 'string' || !correo.trim()) {
+        if (
+            typeof correo !== 'string' ||
+            !correo.trim()
+        ) {
             throw Object.assign(
                 new Error('Correo obligatorio'),
                 { status: 400 }
@@ -225,7 +221,10 @@ class AuthService {
 
         const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!regexCorreo.test(correo) || correo.length > 255) {
+        if (
+            !regexCorreo.test(correo) ||
+            correo.length > 255
+        ) {
             throw Object.assign(
                 new Error('Correo invalido'),
                 { status: 400 }
@@ -251,7 +250,8 @@ class AuthService {
             );
 
             // Generar nuevo código
-            const verificacion = await VerificationService.generarCodigo();
+            const verificacion =
+                await VerificationService.generarCodigo();
 
             // Guardar nuevo código
             await VerificationModel.crear(
@@ -303,7 +303,10 @@ class AuthService {
         // Validar correo
         const regexCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!regexCorreo.test(correo) || correo.length > 255) {
+        if (
+            !regexCorreo.test(correo) ||
+            correo.length > 255
+        ) {
             throw Object.assign(
                 new Error('Correo invalido'),
                 { status: 400 }
@@ -311,7 +314,9 @@ class AuthService {
         }
 
         // Buscar cuenta
-        const cuenta = await CuentaModel.buscarPorCorreo(correo);
+        const cuenta = await CuentaModel.buscarPorCorreo(
+            correo
+        );
 
         if (
             !cuenta ||
@@ -348,7 +353,7 @@ class AuthService {
         // Generar token JWT
         const token = JwtService.generarToken(cuenta);
 
-        // Retornar datos de la cuenta
+        // Retornar datos públicos de la cuenta
         return {
             mensaje: 'Inicio de sesion exitoso',
             token,
