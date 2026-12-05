@@ -1,5 +1,6 @@
 const OAuthService = require('../services/oauthservice');
 
+// Configuracion de seguridad de las cookies.
 function opcionesCookie(proveedor) {
     return {
         httpOnly: true,
@@ -11,9 +12,17 @@ function opcionesCookie(proveedor) {
 
 class OAuthController {
 
+    // Iniciar autenticacion social.
     async iniciarOAuth(proveedor, req, res, next) {
         try {
-            const url = await OAuthService.iniciarOAuth(proveedor);
+
+            const { code_challenge, plataforma } = req.query;
+
+            const url = await OAuthService.iniciarOAuth(
+                proveedor,
+                code_challenge,
+                plataforma
+            );
 
             const estado = new URL(url).searchParams.get('state');
 
@@ -23,6 +32,7 @@ class OAuthController {
             });
 
             res.set('Cache-Control', 'no-store');
+            res.set('Referrer-Policy', 'no-referrer');
 
             return res.redirect(url);
 
@@ -31,8 +41,10 @@ class OAuthController {
         }
     }
 
+    // Procesar la respuesta de Google o Facebook.
     async callbackOAuth(proveedor, req, res, next) {
         try {
+
             const { code, state, error } = req.query;
 
             const estadoGuardado =
@@ -45,7 +57,9 @@ class OAuthController {
 
             if (error) {
                 throw Object.assign(
-                    new Error(`Autenticacion con ${proveedor} cancelada`),
+                    new Error(
+                        `Autenticacion con ${proveedor} cancelada`
+                    ),
                     { status: 400 }
                 );
             }
@@ -77,39 +91,64 @@ class OAuthController {
         }
     }
 
+    // Iniciar sesion con Google.
     async iniciarGoogle(req, res, next) {
+
         return OAuthController.prototype.iniciarOAuth(
-            'google', req, res, next
+            'google',
+            req,
+            res,
+            next
         );
     }
 
+    // Recibir respuesta de Google.
     async callbackGoogle(req, res, next) {
+
         return OAuthController.prototype.callbackOAuth(
-            'google', req, res, next
+            'google',
+            req,
+            res,
+            next
         );
     }
 
+    // Iniciar sesion con Facebook.
     async iniciarFacebook(req, res, next) {
+
         return OAuthController.prototype.iniciarOAuth(
-            'facebook', req, res, next
+            'facebook',
+            req,
+            res,
+            next
         );
     }
 
+    // Recibir respuesta de Facebook.
     async callbackFacebook(req, res, next) {
+
         return OAuthController.prototype.callbackOAuth(
-            'facebook', req, res, next
+            'facebook',
+            req,
+            res,
+            next
         );
     }
 
-    // Verificar el correo antes de vincular la cuenta
-
+    // Verificar el correo de una cuenta social.
     async verificarCorreo(req, res, next) {
         try {
-            const { solicitud, codigo } = req.body || {};
+
+            const {
+                solicitud,
+                codigo,
+                code_verifier
+            } = req.body || {};
 
             const resultado = await OAuthService.verificarCorreo(
                 solicitud,
-                codigo
+                codigo,
+                code_verifier
             );
 
             res.set('Cache-Control', 'no-store');
@@ -121,12 +160,20 @@ class OAuthController {
         }
     }
 
+    // Intercambiar el codigo temporal por un JWT.
     async intercambiarCodigo(req, res, next) {
         try {
-            const { codigo } = req.body || {};
+
+            const {
+                codigo,
+                code_verifier
+            } = req.body || {};
 
             const resultado =
-                await OAuthService.intercambiarCodigo(codigo);
+                await OAuthService.intercambiarCodigo(
+                    codigo,
+                    code_verifier
+                );
 
             res.set('Cache-Control', 'no-store');
 
@@ -137,44 +184,15 @@ class OAuthController {
         }
     }
 
-    async resultado(req, res, next) {
-        try {
-            const { code, solicitud } = req.query;
+    // Informar que el retorno se realiza desde la aplicacion.
+    async resultado(req, res) {
 
-            res.set('Cache-Control', 'no-store');
-            res.set('Referrer-Policy', 'no-referrer');
+        res.set('Cache-Control', 'no-store');
+        res.set('Referrer-Policy', 'no-referrer');
 
-            if (
-                typeof solicitud === 'string' &&
-                /^[a-f0-9]{64}$/.test(solicitud) &&
-                code === undefined
-            ) {
-                return res.status(200).json({
-                    mensaje: 'Se requiere verificar el correo',
-                    solicitud: solicitud,
-                    instrucciones: 'Ingresa el codigo enviado a tu correo'
-                });
-            }
-
-            if (
-                typeof code !== 'string' ||
-                !/^[a-f0-9]{64}$/.test(code) ||
-                solicitud !== undefined
-            ) {
-                throw Object.assign(
-                    new Error('Codigo no disponible o invalido'),
-                    { status: 400 }
-                );
-            }
-
-            return res.status(200).json({
-                mensaje: 'Autenticacion exitosa',
-                codigo: code
-            });
-
-        } catch (error) {
-            next(error);
-        }
+        return res.status(400).json({
+            error: 'Inicia la autenticacion desde la aplicacion'
+        });
     }
 }
 

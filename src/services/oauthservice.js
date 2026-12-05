@@ -14,10 +14,12 @@ const VerificationService = require('./verificationservice');
 
 class OAuthService {
 
+    // Generar un codigo aleatorio.
     generarCodigo() {
         return crypto.randomBytes(32).toString('hex');
     }
 
+    // Generar el hash de un codigo.
     generarHash(codigo) {
         return crypto
             .createHash('sha256')
@@ -25,8 +27,88 @@ class OAuthService {
             .digest('hex');
     }
 
+    // Validar el verificador PKCE y generar su challenge.
+    generarChallenge(codeVerifier) {
+
+        if (
+            typeof codeVerifier !== 'string' ||
+            !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)
+        ) {
+            throw Object.assign(
+                new Error('Verificador PKCE invalido'),
+                { status: 400 }
+            );
+        }
+
+        return crypto
+            .createHash('sha256')
+            .update(codeVerifier)
+            .digest('base64url');
+    }
+
+    // Obtener la direccion de retorno segun la plataforma.
+    obtenerRedirect(plataforma) {
+
+        let direccion;
+
+        switch (plataforma) {
+
+            case 'web':
+                direccion = process.env.APP_WEB_REDIRECT_URL;
+                break;
+
+            case 'mobile':
+                direccion = process.env.APP_MOBILE_REDIRECT_URL;
+                break;
+
+            default:
+                throw Object.assign(
+                    new Error('Plataforma no valida'),
+                    { status: 400 }
+                );
+        }
+
+        if (!direccion) {
+            throw Object.assign(
+                new Error('Direccion de retorno no configurada'),
+                { status: 500 }
+            );
+        }
+
+        const url = new URL(direccion);
+
+        if (
+            plataforma === 'mobile' &&
+            url.protocol !== 'gestionpersonal:'
+        ) {
+            throw Object.assign(
+                new Error('Esquema movil no valido'),
+                { status: 500 }
+            );
+        }
+
+        if (
+            plataforma === 'web' &&
+            url.protocol !== 'https:' &&
+            !(
+                url.protocol === 'http:' &&
+                ['localhost', '127.0.0.1'].includes(url.hostname)
+            )
+        ) {
+            throw Object.assign(
+                new Error('Direccion web no segura'),
+                { status: 500 }
+            );
+        }
+
+        return url;
+    }
+
+    // Seleccionar el proveedor de autenticacion.
     obtenerProveedor(proveedor) {
+
         switch (proveedor) {
+
             case 'google':
                 return GoogleService;
 
@@ -41,10 +123,30 @@ class OAuthService {
         }
     }
 
-    async iniciarOAuth(proveedor) {
+    // Iniciar la autenticacion social.
+    async iniciarOAuth(
+        proveedor,
+        codeChallenge,
+        plataforma
+    ) {
+
         const servicio = this.obtenerProveedor(proveedor);
 
+        if (
+            typeof codeChallenge !== 'string' ||
+            !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)
+        ) {
+            throw Object.assign(
+                new Error('Code challenge invalido'),
+                { status: 400 }
+            );
+        }
+
+        // Comprobar que la plataforma tiene un retorno valido.
+        this.obtenerRedirect(plataforma);
+
         const estado = this.generarCodigo();
+
         const estadoHash = this.generarHash(estado);
 
         const fechaExpiracion = new Date(
@@ -54,13 +156,17 @@ class OAuthService {
         await OAuthModel.crearEstado(
             estadoHash,
             proveedor,
-            fechaExpiracion
+            fechaExpiracion,
+            codeChallenge,
+            plataforma
         );
 
         return servicio.generarUrl(estado);
     }
 
+    // Procesar la respuesta del proveedor.
     async callbackOAuth(proveedor, codigo, estado) {
+
         const servicio = this.obtenerProveedor(proveedor);
 
         if (
@@ -91,26 +197,59 @@ class OAuthService {
 
         const usuario = await servicio.obtenerUsuario(token);
 
-        return this.procesarUsuario(usuario);
+        return this.procesarUsuario(
+            usuario,
+            estadoValido.code_challenge,
+            estadoValido.plataforma
+        );
     }
 
-    async iniciarGoogle() {
-        return this.iniciarOAuth('google');
+    // Iniciar autenticacion con Google.
+    async iniciarGoogle(codeChallenge, plataforma) {
+
+        return this.iniciarOAuth(
+            'google',
+            codeChallenge,
+            plataforma
+        );
     }
 
+    // Procesar respuesta de Google.
     async callbackGoogle(codigo, estado) {
-        return this.callbackOAuth('google', codigo, estado);
+
+        return this.callbackOAuth(
+            'google',
+            codigo,
+            estado
+        );
     }
 
-    async iniciarFacebook() {
-        return this.iniciarOAuth('facebook');
+    // Iniciar autenticacion con Facebook.
+    async iniciarFacebook(codeChallenge, plataforma) {
+
+        return this.iniciarOAuth(
+            'facebook',
+            codeChallenge,
+            plataforma
+        );
     }
 
+    // Procesar respuesta de Facebook.
     async callbackFacebook(codigo, estado) {
-        return this.callbackOAuth('facebook', codigo, estado);
+
+        return this.callbackOAuth(
+            'facebook',
+            codigo,
+            estado
+        );
     }
 
-    async procesarUsuario(usuario) {
+    // Procesar la informacion del usuario.
+    async procesarUsuario(
+        usuario,
+        codeChallenge,
+        plataforma
+    ) {
 
         const identidad = await OAuthModel.buscarIdentidad(
             usuario.proveedor,
@@ -125,15 +264,31 @@ class OAuthService {
             );
 
         if (!identidad && !correoConfiable) {
-            return this.solicitarVerificacion(usuario);
+
+            return this.solicitarVerificacion(
+                usuario,
+                codeChallenge,
+                plataforma
+            );
         }
 
         return sql.begin(async (db) => {
-            return this.vincularCuenta(usuario, db);
+
+            return this.vincularCuenta(
+                usuario,
+                codeChallenge,
+                plataforma,
+                db
+            );
         });
     }
 
-    async solicitarVerificacion(usuario) {
+    // Solicitar la verificacion adicional del correo.
+    async solicitarVerificacion(
+        usuario,
+        codeChallenge,
+        plataforma
+    ) {
 
         const solicitud = this.generarCodigo();
 
@@ -146,7 +301,9 @@ class OAuthService {
 
             await db`
                 SELECT pg_advisory_xact_lock(
-                    hashtext(${usuario.proveedor + ':' + usuario.proveedorId})::bigint
+                    hashtext(
+                        ${usuario.proveedor + ':' + usuario.proveedorId}
+                    )::bigint
                 )
             `;
 
@@ -161,6 +318,8 @@ class OAuthService {
                 solicitudHash,
                 verificacion.codigoHash,
                 verificacion.fechaExpiracion,
+                codeChallenge,
+                plataforma,
                 db
             );
         });
@@ -171,14 +330,19 @@ class OAuthService {
             verificacion.codigo
         );
 
-        const url = new URL(process.env.APP_REDIRECT_URL);
+        const url = this.obtenerRedirect(plataforma);
 
         url.searchParams.set('solicitud', solicitud);
 
         return url.toString();
     }
 
-    async verificarCorreo(solicitud, codigo) {
+    // Verificar el correo de una cuenta social.
+    async verificarCorreo(
+        solicitud,
+        codigo,
+        codeVerifier
+    ) {
 
         if (
             typeof solicitud !== 'string' ||
@@ -192,17 +356,23 @@ class OAuthService {
             );
         }
 
-        const solicitudHash = this.generarHash(solicitud);
+        const codeChallenge =
+            this.generarChallenge(codeVerifier);
+
+        const solicitudHash =
+            this.generarHash(solicitud);
 
         const resultado = await sql.begin(async (db) => {
 
             const verificacion =
                 await OAuthModel.buscarVerificacion(
                     solicitudHash,
+                    codeChallenge,
                     db
                 );
 
             if (!verificacion || verificacion.usado) {
+
                 return {
                     error: 'Solicitud invalida o utilizada'
                 };
@@ -217,6 +387,7 @@ class OAuthService {
             }
 
             if (verificacion.intentos >= 5) {
+
                 return {
                     error: 'Limite de intentos alcanzado'
                 };
@@ -248,6 +419,8 @@ class OAuthService {
 
             const url = await this.vincularCuenta(
                 usuario,
+                codeChallenge,
+                verificacion.plataforma,
                 db
             );
 
@@ -260,6 +433,7 @@ class OAuthService {
         });
 
         if (resultado.error) {
+
             throw Object.assign(
                 new Error(resultado.error),
                 { status: 400 }
@@ -274,7 +448,13 @@ class OAuthService {
         };
     }
 
-    async vincularCuenta(usuario, db) {
+    // Vincular la identidad social con una cuenta.
+    async vincularCuenta(
+        usuario,
+        codeChallenge,
+        plataforma,
+        db
+    ) {
 
         await db`
             SELECT pg_advisory_xact_lock(
@@ -334,6 +514,7 @@ class OAuthService {
         }
 
         if (!cuenta || !cuenta.verificado) {
+
             throw Object.assign(
                 new Error('Cuenta no disponible'),
                 { status: 403 }
@@ -352,17 +533,19 @@ class OAuthService {
             cuenta.id,
             codigoHash,
             fechaExpiracion,
+            codeChallenge,
             db
         );
 
-        const url = new URL(process.env.APP_REDIRECT_URL);
+        const url = this.obtenerRedirect(plataforma);
 
         url.searchParams.set('code', codigo);
 
         return url.toString();
     }
 
-    async intercambiarCodigo(codigo) {
+    // Intercambiar el codigo temporal por un JWT.
+    async intercambiarCodigo(codigo, codeVerifier) {
 
         if (
             typeof codigo !== 'string' ||
@@ -374,18 +557,27 @@ class OAuthService {
             );
         }
 
-        const codigoHash = this.generarHash(codigo);
+        const codeChallenge =
+            this.generarChallenge(codeVerifier);
+
+        const codigoHash =
+            this.generarHash(codigo);
 
         return sql.begin(async (db) => {
 
-            const resultado = await OAuthModel.consumirCodigo(
-                codigoHash,
-                db
-            );
+            const resultado =
+                await OAuthModel.consumirCodigo(
+                    codigoHash,
+                    codeChallenge,
+                    db
+                );
 
             if (!resultado) {
+
                 throw Object.assign(
-                    new Error('Codigo invalido, usado o expirado'),
+                    new Error(
+                        'Codigo invalido, usado, expirado o verificador incorrecto'
+                    ),
                     { status: 401 }
                 );
             }
@@ -396,6 +588,7 @@ class OAuthService {
             );
 
             if (!cuenta || !cuenta.verificado) {
+
                 throw Object.assign(
                     new Error('Cuenta no disponible'),
                     { status: 401 }

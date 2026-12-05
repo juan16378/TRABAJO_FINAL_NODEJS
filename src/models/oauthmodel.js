@@ -2,31 +2,51 @@ const sql = require('../config/database');
 
 class OAuthModel {
 
-    async crearEstado(estadoHash, proveedor, fechaExpiracion) {
+    // Crear un estado de autenticacion.
+    async crearEstado(
+        estadoHash,
+        proveedor,
+        fechaExpiracion,
+        codeChallenge,
+        plataforma
+    ) {
         const resultado = await sql`
-            INSERT INTO authentication.oauth_estados
-            (estado_hash, proveedor, fecha_expiracion)
-            VALUES (${estadoHash}, ${proveedor}, ${fechaExpiracion})
+            INSERT INTO authentication.oauth_mobile_estados (
+                estado_hash,
+                proveedor,
+                fecha_expiracion,
+                code_challenge,
+                plataforma
+            )
+            VALUES (
+                ${estadoHash},
+                ${proveedor},
+                ${fechaExpiracion},
+                ${codeChallenge},
+                ${plataforma}
+            )
             RETURNING id
         `;
 
         return resultado[0];
     }
 
+    // Validar y consumir el estado de autenticacion.
     async consumirEstado(estadoHash, proveedor) {
         const resultado = await sql`
-            UPDATE authentication.oauth_estados
+            UPDATE authentication.oauth_mobile_estados
             SET usado = true
             WHERE estado_hash = ${estadoHash}
             AND proveedor = ${proveedor}
             AND usado = false
             AND fecha_expiracion > NOW()
-            RETURNING id
+            RETURNING id, code_challenge, plataforma
         `;
 
         return resultado[0];
     }
 
+    // Buscar una identidad vinculada.
     async buscarIdentidad(proveedor, proveedorId, db = sql) {
         const resultado = await db`
             SELECT *
@@ -38,33 +58,68 @@ class OAuthModel {
         return resultado[0];
     }
 
-    async crearIdentidad(cuentaId, proveedor, proveedorId, db = sql) {
+    // Vincular una identidad con una cuenta.
+    async crearIdentidad(
+        cuentaId,
+        proveedor,
+        proveedorId,
+        db = sql
+    ) {
         const resultado = await db`
-            INSERT INTO authentication.identidades
-            (cuenta_id, proveedor, proveedor_id)
-            VALUES (${cuentaId}, ${proveedor}, ${proveedorId})
+            INSERT INTO authentication.identidades (
+                cuenta_id,
+                proveedor,
+                proveedor_id
+            )
+            VALUES (
+                ${cuentaId},
+                ${proveedor},
+                ${proveedorId}
+            )
             RETURNING id
         `;
 
         return resultado[0];
     }
 
-    async crearCodigo(cuentaId, codigoHash, fechaExpiracion, db = sql) {
+    // Crear un codigo temporal de autenticacion.
+    async crearCodigo(
+        cuentaId,
+        codigoHash,
+        fechaExpiracion,
+        codeChallenge,
+        db = sql
+    ) {
         const resultado = await db`
-            INSERT INTO authentication.oauth_codigos
-            (cuenta_id, codigo_hash, fecha_expiracion)
-            VALUES (${cuentaId}, ${codigoHash}, ${fechaExpiracion})
+            INSERT INTO authentication.oauth_mobile_codigos (
+                cuenta_id,
+                codigo_hash,
+                fecha_expiracion,
+                code_challenge
+            )
+            VALUES (
+                ${cuentaId},
+                ${codigoHash},
+                ${fechaExpiracion},
+                ${codeChallenge}
+            )
             RETURNING id
         `;
 
         return resultado[0];
     }
 
-    async consumirCodigo(codigoHash, db = sql) {
+    // Consumir el codigo si la validacion PKCE es correcta.
+    async consumirCodigo(
+        codigoHash,
+        codeChallenge,
+        db = sql
+    ) {
         const resultado = await db`
-            UPDATE authentication.oauth_codigos
+            UPDATE authentication.oauth_mobile_codigos
             SET usado = true
             WHERE codigo_hash = ${codigoHash}
+            AND code_challenge = ${codeChallenge}
             AND usado = false
             AND fecha_expiracion > NOW()
             RETURNING cuenta_id
@@ -73,25 +128,27 @@ class OAuthModel {
         return resultado[0];
     }
 
-    // Verificacion del correo OAuth
-
+    // Crear una solicitud de verificacion del correo.
     async crearVerificacion(
         usuario,
         solicitudHash,
         codigoHash,
         fechaExpiracion,
+        codeChallenge,
+        plataforma,
         db = sql
     ) {
         const resultado = await db`
-            INSERT INTO authentication.oauth_verificaciones
-            (
+            INSERT INTO authentication.oauth_mobile_verificaciones (
                 proveedor,
                 proveedor_id,
                 nombre,
                 correo,
                 solicitud_hash,
                 codigo_hash,
-                fecha_expiracion
+                fecha_expiracion,
+                code_challenge,
+                plataforma
             )
             VALUES (
                 ${usuario.proveedor},
@@ -100,7 +157,9 @@ class OAuthModel {
                 ${usuario.correo},
                 ${solicitudHash},
                 ${codigoHash},
-                ${fechaExpiracion}
+                ${fechaExpiracion},
+                ${codeChallenge},
+                ${plataforma}
             )
             RETURNING id
         `;
@@ -108,36 +167,49 @@ class OAuthModel {
         return resultado[0];
     }
 
-    async buscarVerificacion(solicitudHash, db = sql) {
+    // Buscar y bloquear una solicitud de verificacion.
+    async buscarVerificacion(
+        solicitudHash,
+        codeChallenge,
+        db = sql
+    ) {
         const resultado = await db`
             SELECT *
-            FROM authentication.oauth_verificaciones
+            FROM authentication.oauth_mobile_verificaciones
             WHERE solicitud_hash = ${solicitudHash}
+            AND code_challenge = ${codeChallenge}
             FOR UPDATE
         `;
 
         return resultado[0];
     }
 
+    // Aumentar los intentos de verificacion.
     async aumentarIntentos(id, db = sql) {
         await db`
-            UPDATE authentication.oauth_verificaciones
+            UPDATE authentication.oauth_mobile_verificaciones
             SET intentos = intentos + 1
             WHERE id = ${id}
         `;
     }
 
+    // Marcar una verificacion como utilizada.
     async marcarVerificacionUsada(id, db = sql) {
         await db`
-            UPDATE authentication.oauth_verificaciones
+            UPDATE authentication.oauth_mobile_verificaciones
             SET usado = true
             WHERE id = ${id}
         `;
     }
 
-    async invalidarVerificaciones(proveedor, proveedorId, db = sql) {
+    // Invalidar solicitudes anteriores.
+    async invalidarVerificaciones(
+        proveedor,
+        proveedorId,
+        db = sql
+    ) {
         await db`
-            UPDATE authentication.oauth_verificaciones
+            UPDATE authentication.oauth_mobile_verificaciones
             SET usado = true
             WHERE proveedor = ${proveedor}
             AND proveedor_id = ${proveedorId}
