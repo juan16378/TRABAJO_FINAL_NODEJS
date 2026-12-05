@@ -57,3 +57,6 @@ ALTER TABLE personal_management.usuario ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_management.telefono ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_management.red_social ENABLE ROW LEVEL SECURITY;
 ALTER TABLE personal_management.perfil_social ENABLE ROW LEVEL SECURITY;
+
+CREATE UNIQUE INDEX IF NOT EXISTS red_social_nombre_unico
+ON personal_management.red_social (LOWER(nombre));

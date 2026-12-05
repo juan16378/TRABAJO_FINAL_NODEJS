@@ -68,3 +68,21 @@ ALTER TABLE authentication.verificaciones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE authentication.identidades ENABLE ROW LEVEL SECURITY;
 ALTER TABLE authentication.oauth_estados ENABLE ROW LEVEL SECURITY;
 ALTER TABLE authentication.oauth_codigos ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE authentication.oauth_verificaciones (
+    id SERIAL PRIMARY KEY,
+    proveedor VARCHAR(20) NOT NULL,
+    proveedor_id VARCHAR(255) NOT NULL,
+    nombre VARCHAR(100) NOT NULL,
+    correo VARCHAR(255) NOT NULL,
+    solicitud_hash TEXT UNIQUE NOT NULL,
+    codigo_hash TEXT NOT NULL,
+    fecha_expiracion TIMESTAMPTZ NOT NULL,
+    intentos INTEGER NOT NULL DEFAULT 0,
+    usado BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (proveedor IN ('google', 'facebook'))
+);
+
+ALTER TABLE authentication.oauth_verificaciones
+ENABLE ROW LEVEL SECURITY;
