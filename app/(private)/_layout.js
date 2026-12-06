@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 
 import { MaterialIcons } from '@expo/vector-icons';
-
 import { useAuth } from '../../src/context/AuthContext';
 import colors from '../../src/styles/colors';
 
@@ -16,13 +15,9 @@ export default function PrivateLayout() {
 
     const { autenticado, cargando } = useAuth();
 
-    // Comprobar la sesion.
     if (cargando) {
-
         return (
-
             <View style={styles.container}>
-
                 <ActivityIndicator
                     size="large"
                     color={colors.primary}
@@ -31,21 +26,19 @@ export default function PrivateLayout() {
                 <Text style={styles.text}>
                     Comprobando sesión...
                 </Text>
-
             </View>
-
         );
     }
 
-    // Impedir el acceso sin autenticacion.
     if (!autenticado) {
-
         return <Redirect href="/" />;
     }
 
     return (
 
         <Tabs
+            initialRouteName="inicio"
+            backBehavior="history"
             screenOptions={{
                 headerShown: false,
                 tabBarActiveTintColor: colors.primary,
@@ -64,8 +57,6 @@ export default function PrivateLayout() {
             }}
         >
 
-            {/* INICIO */}
-
             <Tabs.Screen
                 name="inicio"
                 options={{
@@ -79,8 +70,6 @@ export default function PrivateLayout() {
                     )
                 }}
             />
-
-            {/* USUARIOS */}
 
             <Tabs.Screen
                 name="usuarios"
@@ -96,7 +85,47 @@ export default function PrivateLayout() {
                 }}
             />
 
-            {/* REPORTES */}
+            <Tabs.Screen
+                name="telefonos"
+                options={{
+                    title: 'Teléfonos',
+                    tabBarIcon: ({ color, size }) => (
+                        <MaterialIcons
+                            name="phone"
+                            color={color}
+                            size={size}
+                        />
+                    )
+                }}
+            />
+
+            <Tabs.Screen
+                name="redes"
+                options={{
+                    title: 'Redes',
+                    tabBarIcon: ({ color, size }) => (
+                        <MaterialIcons
+                            name="public"
+                            color={color}
+                            size={size}
+                        />
+                    )
+                }}
+            />
+
+            <Tabs.Screen
+                name="perfiles"
+                options={{
+                    title: 'Perfiles',
+                    tabBarIcon: ({ color, size }) => (
+                        <MaterialIcons
+                            name="share"
+                            color={color}
+                            size={size}
+                        />
+                    )
+                }}
+            />
 
             <Tabs.Screen
                 name="reportes"
@@ -112,12 +141,10 @@ export default function PrivateLayout() {
                 }}
             />
 
-            {/* PERFIL */}
-
             <Tabs.Screen
                 name="perfil"
                 options={{
-                    title: 'Perfil',
+                    title: 'Mi perfil',
                     tabBarIcon: ({ color, size }) => (
                         <MaterialIcons
                             name="account-circle"
@@ -128,25 +155,7 @@ export default function PrivateLayout() {
                 }}
             />
 
-            {/* PANTALLAS OCULTAS EN LA BARRA */}
-
-            <Tabs.Screen
-                name="telefonos"
-                options={{ href: null }}
-            />
-
-            <Tabs.Screen
-                name="redes"
-                options={{ href: null }}
-            />
-
-            <Tabs.Screen
-                name="perfiles"
-                options={{ href: null }}
-            />
-
         </Tabs>
-
     );
 }
 
@@ -155,8 +164,7 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: colors.background
+        alignItems: 'center'
     },
 
     text: {
