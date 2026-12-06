@@ -5,52 +5,56 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    StyleSheet,
-    ScrollView,
     ActivityIndicator,
+    StyleSheet,
+    ScrollView
 } from 'react-native';
 
+import { useRouter } from 'expo-router';
 import { MaterialIcons, AntDesign } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
 
 import { login } from '../src/services/authservice';
+import { iniciarOAuth } from '../src/services/oauthservice';
+
 import colors from '../src/styles/colors';
 
-export default function Login() {
+export default function LoginScreen() {
 
     const router = useRouter();
 
     const [correo, setCorreo] = useState('');
     const [password, setPassword] = useState('');
     const [mostrarPassword, setMostrarPassword] = useState(false);
-    const [cargando, setCargando] = useState(false);
+    const [cargando, setCargando] = useState('');
     const [mensaje, setMensaje] = useState('');
 
-    // Función para iniciar sesión.
-    const iniciarSesion = async () => {
-
-        setMensaje('');
+    // INICIAR SESION TRADICIONAL
+    async function iniciarSesion() {
 
         if (!correo.trim() || !password) {
-            setMensaje('Completa todos los campos.');
+            setMensaje('Completa todos los campos');
             return;
         }
 
         try {
 
-            setCargando(true);
+            setCargando('login');
+            setMensaje('');
 
             const datos = await login(
-                correo.trim(),
+                correo.trim().toLowerCase(),
                 password
             );
 
             if (!datos.token) {
-                throw new Error('No se recibió el token.');
+                throw new Error('No se recibio el token');
             }
 
-            await AsyncStorage.setItem('token', datos.token);
+            await AsyncStorage.setItem(
+                'token',
+                datos.token
+            );
 
             router.replace('/inicio');
 
@@ -60,50 +64,94 @@ export default function Login() {
 
         } finally {
 
-            setCargando(false);
+            setCargando('');
         }
-    };
+    }
+
+    // INICIAR SESION CON GOOGLE O FACEBOOK
+    async function iniciarSesionSocial(proveedor) {
+
+        try {
+
+            setCargando(proveedor);
+            setMensaje('');
+
+            const resultado = await iniciarOAuth(proveedor);
+
+            // En web, el navegador realiza el retorno automaticamente.
+            // En movil, procesamos el resultado recibido.
+            if (resultado) {
+
+                const params = resultado.code
+                    ? { code: resultado.code }
+                    : { solicitud: resultado.solicitud };
+
+                router.replace({
+                    pathname: '/oauth',
+                    params
+                });
+            }
+
+        } catch (error) {
+
+            setMensaje(error.message);
+
+        } finally {
+
+            setCargando('');
+        }
+    }
 
     return (
+
         <ScrollView
             contentContainerStyle={styles.container}
             keyboardShouldPersistTaps="handled"
         >
+
             <View style={styles.card}>
 
-                {/* Encabezado */}
+                {/* ENCABEZADO */}
 
-                <View style={styles.header}>
+                <View style={styles.logo}>
 
-                    <View style={styles.logo}>
-                        <MaterialIcons
-                            name="groups"
-                            size={35}
-                            color={colors.white}
-                        />
-                    </View>
-
-                    <Text style={styles.brand}>
-                        Gestión de Personal
-                    </Text>
-
-                    <Text style={styles.description}>
-                        Administra tu equipo en un solo lugar
-                    </Text>
+                    <MaterialIcons
+                        name="groups"
+                        size={42}
+                        color={colors.white}
+                    />
 
                 </View>
 
-                <View style={styles.divider} />
-
                 <Text style={styles.title}>
-                    Bienvenido
+                    Gestión de Personal
                 </Text>
 
                 <Text style={styles.subtitle}>
-                    Inicia sesión para continuar.
+                    Inicia sesión para continuar
                 </Text>
 
-                {/* Correo electrónico */}
+                {/* MENSAJE DE ERROR */}
+
+                {mensaje !== '' && (
+
+                    <View style={styles.errorBox}>
+
+                        <MaterialIcons
+                            name="error-outline"
+                            size={20}
+                            color={colors.error}
+                        />
+
+                        <Text style={styles.errorText}>
+                            {mensaje}
+                        </Text>
+
+                    </View>
+
+                )}
+
+                {/* CORREO ELECTRONICO */}
 
                 <Text style={styles.label}>
                     Correo electrónico
@@ -120,17 +168,18 @@ export default function Login() {
                     <TextInput
                         style={styles.input}
                         placeholder="correo@ejemplo.com"
-                        placeholderTextColor="#94A3B8"
-                        value={correo}
-                        onChangeText={setCorreo}
+                        placeholderTextColor={colors.secondary}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
+                        value={correo}
+                        onChangeText={setCorreo}
+                        editable={!cargando}
                     />
 
                 </View>
 
-                {/* Contraseña */}
+                {/* CONTRASEÑA */}
 
                 <Text style={styles.label}>
                     Contraseña
@@ -147,11 +196,11 @@ export default function Login() {
                     <TextInput
                         style={styles.input}
                         placeholder="Ingresa tu contraseña"
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={colors.secondary}
+                        secureTextEntry={!mostrarPassword}
                         value={password}
                         onChangeText={setPassword}
-                        secureTextEntry={!mostrarPassword}
-                        autoCapitalize="none"
+                        editable={!cargando}
                     />
 
                     <TouchableOpacity
@@ -159,47 +208,49 @@ export default function Login() {
                             setMostrarPassword(!mostrarPassword)
                         }
                     >
+
                         <MaterialIcons
                             name={
                                 mostrarPassword
                                     ? 'visibility-off'
                                     : 'visibility'
                             }
-                            size={22}
+                            size={21}
                             color={colors.secondary}
                         />
+
                     </TouchableOpacity>
 
                 </View>
 
-                {/* Mensajes de error */}
-
-                {mensaje !== '' && (
-                    <Text style={styles.error}>
-                        {mensaje}
-                    </Text>
-                )}
-
-                {/* Botón de inicio de sesión */}
+                {/* BOTON INICIAR SESION */}
 
                 <TouchableOpacity
                     style={[
-                        styles.button,
-                        cargando && { opacity: 0.6 },
+                        styles.loginButton,
+                        cargando && styles.disabled
                     ]}
                     onPress={iniciarSesion}
-                    disabled={cargando}
+                    disabled={!!cargando}
                 >
-                    {cargando ? (
-                        <ActivityIndicator color={colors.white} />
+
+                    {cargando === 'login' ? (
+
+                        <ActivityIndicator
+                            color={colors.white}
+                        />
+
                     ) : (
-                        <Text style={styles.buttonText}>
+
+                        <Text style={styles.loginText}>
                             Iniciar sesión
                         </Text>
+
                     )}
+
                 </TouchableOpacity>
 
-                {/* Separador */}
+                {/* SEPARADOR */}
 
                 <View style={styles.separator}>
 
@@ -213,72 +264,114 @@ export default function Login() {
 
                 </View>
 
-                {/* Autenticación con redes sociales */}
+                {/* GOOGLE */}
 
-                <View style={styles.socialContainer}>
+                <TouchableOpacity
+                    style={[
+                        styles.socialButton,
+                        cargando && styles.disabled
+                    ]}
+                    onPress={() =>
+                        iniciarSesionSocial('google')
+                    }
+                    disabled={!!cargando}
+                >
 
-                    <TouchableOpacity
-                        style={styles.socialButton}
-                        onPress={() =>
-                            setMensaje('Google estará disponible próximamente.')
-                        }
-                    >
-                        <AntDesign
-                            name="google"
-                            size={20}
-                            color="#DB4437"
+                    {cargando === 'google' ? (
+
+                        <ActivityIndicator
+                            color={colors.primary}
                         />
 
-                        <Text style={styles.socialText}>
-                            Google
-                        </Text>
+                    ) : (
 
-                    </TouchableOpacity>
+                        <>
 
-                    <TouchableOpacity
-                        style={styles.socialButton}
-                        onPress={() =>
-                            setMensaje('Facebook estará disponible próximamente.')
-                        }
-                    >
-                        <MaterialIcons
-                            name="facebook"
-                            size={22}
-                            color="#1877F2"
+                            <AntDesign
+                                name="google"
+                                size={21}
+                                color="#DB4437"
+                            />
+
+                            <Text style={styles.socialText}>
+                                Continuar con Google
+                            </Text>
+
+                        </>
+
+                    )}
+
+                </TouchableOpacity>
+
+                {/* FACEBOOK */}
+
+                <TouchableOpacity
+                    style={[
+                        styles.socialButton,
+                        cargando && styles.disabled
+                    ]}
+                    onPress={() =>
+                        iniciarSesionSocial('facebook')
+                    }
+                    disabled={!!cargando}
+                >
+
+                    {cargando === 'facebook' ? (
+
+                        <ActivityIndicator
+                            color={colors.primary}
                         />
 
-                        <Text style={styles.socialText}>
-                            Facebook
-                        </Text>
+                    ) : (
 
-                    </TouchableOpacity>
+                        <>
 
-                </View>
+                            <MaterialIcons
+                                name="facebook"
+                                size={23}
+                                color="#1877F2"
+                            />
 
-                {/* Navegación hacia el registro */}
+                            <Text style={styles.socialText}>
+                                Continuar con Facebook
+                            </Text>
+
+                        </>
+
+                    )}
+
+                </TouchableOpacity>
+
+                {/* REGISTRAR CUENTA */}
 
                 <View style={styles.registerContainer}>
 
                     <Text style={styles.registerText}>
-                        ¿No tienes cuenta?
+                        ¿No tienes una cuenta?
                     </Text>
 
                     <TouchableOpacity
                         onPress={() => router.push('/registro')}
+                        disabled={!!cargando}
                     >
+
                         <Text style={styles.registerLink}>
                             Regístrate
                         </Text>
+
                     </TouchableOpacity>
 
                 </View>
 
             </View>
+
+            <Text style={styles.footer}>
+                Sistema de Gestión de Personal
+            </Text>
+
         </ScrollView>
     );
 }
-
-// Estilos de la pantalla.
 
 const styles = StyleSheet.create({
 
@@ -287,164 +380,129 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: colors.background,
-        padding: 20,
+        padding: 24
     },
 
     card: {
         width: '100%',
         maxWidth: 420,
         backgroundColor: colors.white,
-        borderRadius: 24,
         padding: 28,
+        borderRadius: 20,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: colors.border,
         elevation: 4,
-        shadowColor: '#0F172A',
-        shadowOffset: {
-            width: 0,
-            height: 5,
-        },
+        shadowColor: '#000000',
         shadowOpacity: 0.08,
         shadowRadius: 15,
-    },
-
-    header: {
-        alignItems: 'center',
+        shadowOffset: {
+            width: 0,
+            height: 5
+        }
     },
 
     logo: {
-        width: 65,
-        height: 65,
-        borderRadius: 20,
+        width: 76,
+        height: 76,
+        borderRadius: 24,
         backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 15,
-    },
-
-    brand: {
-        fontSize: 23,
-        fontWeight: 'bold',
-        color: colors.primaryDark,
-        textAlign: 'center',
-    },
-
-    description: {
-        fontSize: 13,
-        color: colors.secondary,
-        marginTop: 7,
-        textAlign: 'center',
-    },
-
-    divider: {
-        height: 1,
-        backgroundColor: '#E2E8F0',
-        marginVertical: 24,
+        alignSelf: 'center',
+        marginBottom: 20
     },
 
     title: {
         fontSize: 25,
         fontWeight: 'bold',
         color: colors.text,
+        textAlign: 'center'
     },
 
     subtitle: {
         fontSize: 14,
         color: colors.secondary,
-        marginTop: 6,
-        marginBottom: 24,
+        textAlign: 'center',
+        marginTop: 8,
+        marginBottom: 28
     },
 
     label: {
         fontSize: 14,
         fontWeight: '600',
         color: colors.text,
-        marginBottom: 8,
+        marginBottom: 8
     },
 
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
+        backgroundColor: colors.background,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 10,
-        paddingHorizontal: 13,
+        borderRadius: 12,
+        paddingHorizontal: 14,
         height: 52,
-        marginBottom: 18,
         gap: 10,
+        marginBottom: 18
     },
 
     input: {
         flex: 1,
         fontSize: 14,
         color: colors.text,
-        height: '100%',
-        minWidth: 0,
+        height: '100%'
     },
 
-    button: {
+    loginButton: {
         backgroundColor: colors.primary,
-        borderRadius: 10,
         height: 52,
-        alignItems: 'center',
+        borderRadius: 12,
         justifyContent: 'center',
-        marginTop: 5,
+        alignItems: 'center',
+        marginTop: 5
     },
 
-    buttonText: {
+    loginText: {
         color: colors.white,
         fontSize: 15,
-        fontWeight: 'bold',
-    },
-
-    error: {
-        color: colors.error,
-        backgroundColor: '#FEF2F2',
-        padding: 12,
-        borderRadius: 8,
-        fontSize: 13,
-        marginBottom: 12,
+        fontWeight: 'bold'
     },
 
     separator: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
         marginVertical: 24,
+        gap: 12
     },
 
     line: {
         flex: 1,
         height: 1,
-        backgroundColor: '#E2E8F0',
+        backgroundColor: colors.border
     },
 
     separatorText: {
         color: colors.secondary,
-        fontSize: 12,
-    },
-
-    socialContainer: {
-        flexDirection: 'row',
-        gap: 12,
+        fontSize: 12
     },
 
     socialButton: {
-        flex: 1,
         flexDirection: 'row',
-        justifyContent: 'center',
         alignItems: 'center',
+        justifyContent: 'center',
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: 10,
-        height: 48,
-        gap: 8,
+        borderRadius: 12,
+        height: 50,
+        gap: 12,
+        marginBottom: 12
     },
 
     socialText: {
         fontSize: 14,
-        fontWeight: '500',
-        color: colors.text,
+        fontWeight: '600',
+        color: colors.text
     },
 
     registerContainer: {
@@ -452,17 +510,43 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         flexWrap: 'wrap',
         gap: 5,
-        marginTop: 25,
+        marginTop: 15
     },
 
     registerText: {
         color: colors.secondary,
-        fontSize: 13,
+        fontSize: 13
     },
 
     registerLink: {
         color: colors.primary,
         fontWeight: 'bold',
-        fontSize: 13,
+        fontSize: 13
     },
+
+    errorBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FEF2F2',
+        borderRadius: 10,
+        padding: 12,
+        gap: 8,
+        marginBottom: 20
+    },
+
+    errorText: {
+        flex: 1,
+        color: colors.error,
+        fontSize: 13
+    },
+
+    disabled: {
+        opacity: 0.6
+    },
+
+    footer: {
+        fontSize: 12,
+        color: colors.secondary,
+        marginTop: 24
+    }
 });
