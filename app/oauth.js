@@ -10,9 +10,13 @@ import {
     ScrollView
 } from 'react-native';
 
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import {
+    useRouter,
+    useLocalSearchParams,
+    Redirect
+} from 'expo-router';
+
 import { MaterialIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
     intercambiarCodigoOAuth,
@@ -24,6 +28,8 @@ import {
     eliminarVerificador
 } from '../src/services/oauthservice';
 
+import { useAuth } from '../src/context/AuthContext';
+
 import colors from '../src/styles/colors';
 
 export default function OAuthScreen() {
@@ -31,6 +37,12 @@ export default function OAuthScreen() {
     const router = useRouter();
 
     const { code, solicitud } = useLocalSearchParams();
+
+    const {
+        iniciarSesion,
+        autenticado,
+        cargando: cargandoSesion
+    } = useAuth();
 
     const procesado = useRef(false);
 
@@ -51,14 +63,13 @@ export default function OAuthScreen() {
             throw new Error('No se recibio el token de autenticacion');
         }
 
-        await AsyncStorage.setItem('token', datos.token);
-
         await eliminarVerificador();
 
-        router.replace('/inicio');
+        // Guardar la sesion mediante el contexto.
+        await iniciarSesion(datos.token);
     }
 
-    // Procesar la respuesta de Google o Facebook.
+    // Procesar la respuesta del proveedor.
     async function procesarRetorno() {
 
         try {
@@ -110,10 +121,10 @@ export default function OAuthScreen() {
         }
     }
 
-    // Procesar el retorno una sola vez.
+    // Esperar la recuperacion de la sesion antes de procesar OAuth.
     useEffect(() => {
 
-        if (procesado.current) {
+        if (cargandoSesion || autenticado || procesado.current) {
             return;
         }
 
@@ -121,7 +132,7 @@ export default function OAuthScreen() {
 
         procesarRetorno();
 
-    }, []);
+    }, [cargandoSesion, autenticado]);
 
     // Verificar el codigo enviado al correo.
     async function confirmarCodigo() {
@@ -180,14 +191,18 @@ export default function OAuthScreen() {
 
             await eliminarVerificador();
 
+            router.replace('/');
+
         } catch {
 
             setError('No se pudo limpiar la solicitud');
-
-        } finally {
-
-            router.replace('/');
         }
+    }
+
+    // Redirigir cuando el contexto confirme la sesion.
+    if (!cargandoSesion && autenticado) {
+
+        return <Redirect href="/inicio" />;
     }
 
     return (
@@ -294,7 +309,8 @@ export default function OAuthScreen() {
 
                 )}
 
-                {cargando && !requiereVerificacion && (
+                {(cargando || cargandoSesion) &&
+                    !requiereVerificacion && (
 
                     <View style={styles.loading}>
 
@@ -314,7 +330,7 @@ export default function OAuthScreen() {
                 <TouchableOpacity
                     style={styles.backButton}
                     onPress={volverInicio}
-                    disabled={cargando}
+                    disabled={cargando || cargandoSesion}
                 >
 
                     <MaterialIcons

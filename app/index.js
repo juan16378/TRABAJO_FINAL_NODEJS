@@ -10,18 +10,24 @@ import {
     ScrollView
 } from 'react-native';
 
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import { MaterialIcons, AntDesign } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { login } from '../src/services/authservice';
 import { iniciarOAuth } from '../src/services/oauthservice';
+import { useAuth } from '../src/context/AuthContext';
 
 import colors from '../src/styles/colors';
 
 export default function LoginScreen() {
 
     const router = useRouter();
+
+    const {
+        iniciarSesion,
+        autenticado,
+        cargando: cargandoSesion
+    } = useAuth();
 
     const [correo, setCorreo] = useState('');
     const [password, setPassword] = useState('');
@@ -30,7 +36,7 @@ export default function LoginScreen() {
     const [mensaje, setMensaje] = useState('');
 
     // INICIAR SESION TRADICIONAL
-    async function iniciarSesion() {
+    async function acceder() {
 
         if (!correo.trim() || !password) {
             setMensaje('Completa todos los campos');
@@ -51,12 +57,8 @@ export default function LoginScreen() {
                 throw new Error('No se recibio el token');
             }
 
-            await AsyncStorage.setItem(
-                'token',
-                datos.token
-            );
-
-            router.replace('/inicio');
+            // Guardar la sesion mediante el contexto.
+            await iniciarSesion(datos.token);
 
         } catch (error) {
 
@@ -78,8 +80,6 @@ export default function LoginScreen() {
 
             const resultado = await iniciarOAuth(proveedor);
 
-            // En web, el navegador realiza el retorno automaticamente.
-            // En movil, procesamos el resultado recibido.
             if (resultado) {
 
                 const params = resultado.code
@@ -102,6 +102,33 @@ export default function LoginScreen() {
         }
     }
 
+    // Esperar mientras se recupera la sesion.
+    if (cargandoSesion) {
+
+        return (
+
+            <View style={styles.loadingContainer}>
+
+                <ActivityIndicator
+                    size="large"
+                    color={colors.primary}
+                />
+
+                <Text style={styles.loadingText}>
+                    Comprobando sesión...
+                </Text>
+
+            </View>
+
+        );
+    }
+
+    // Si existe una sesion, ingresar directamente.
+    if (autenticado) {
+
+        return <Redirect href="/inicio" />;
+    }
+
     return (
 
         <ScrollView
@@ -110,8 +137,6 @@ export default function LoginScreen() {
         >
 
             <View style={styles.card}>
-
-                {/* ENCABEZADO */}
 
                 <View style={styles.logo}>
 
@@ -131,8 +156,6 @@ export default function LoginScreen() {
                     Inicia sesión para continuar
                 </Text>
 
-                {/* MENSAJE DE ERROR */}
-
                 {mensaje !== '' && (
 
                     <View style={styles.errorBox}>
@@ -150,8 +173,6 @@ export default function LoginScreen() {
                     </View>
 
                 )}
-
-                {/* CORREO ELECTRONICO */}
 
                 <Text style={styles.label}>
                     Correo electrónico
@@ -178,8 +199,6 @@ export default function LoginScreen() {
                     />
 
                 </View>
-
-                {/* CONTRASEÑA */}
 
                 <Text style={styles.label}>
                     Contraseña
@@ -223,22 +242,18 @@ export default function LoginScreen() {
 
                 </View>
 
-                {/* BOTON INICIAR SESION */}
-
                 <TouchableOpacity
                     style={[
                         styles.loginButton,
                         cargando && styles.disabled
                     ]}
-                    onPress={iniciarSesion}
+                    onPress={acceder}
                     disabled={!!cargando}
                 >
 
                     {cargando === 'login' ? (
 
-                        <ActivityIndicator
-                            color={colors.white}
-                        />
+                        <ActivityIndicator color={colors.white} />
 
                     ) : (
 
@@ -249,8 +264,6 @@ export default function LoginScreen() {
                     )}
 
                 </TouchableOpacity>
-
-                {/* SEPARADOR */}
 
                 <View style={styles.separator}>
 
@@ -264,24 +277,18 @@ export default function LoginScreen() {
 
                 </View>
 
-                {/* GOOGLE */}
-
                 <TouchableOpacity
                     style={[
                         styles.socialButton,
                         cargando && styles.disabled
                     ]}
-                    onPress={() =>
-                        iniciarSesionSocial('google')
-                    }
+                    onPress={() => iniciarSesionSocial('google')}
                     disabled={!!cargando}
                 >
 
                     {cargando === 'google' ? (
 
-                        <ActivityIndicator
-                            color={colors.primary}
-                        />
+                        <ActivityIndicator color={colors.primary} />
 
                     ) : (
 
@@ -303,24 +310,18 @@ export default function LoginScreen() {
 
                 </TouchableOpacity>
 
-                {/* FACEBOOK */}
-
                 <TouchableOpacity
                     style={[
                         styles.socialButton,
                         cargando && styles.disabled
                     ]}
-                    onPress={() =>
-                        iniciarSesionSocial('facebook')
-                    }
+                    onPress={() => iniciarSesionSocial('facebook')}
                     disabled={!!cargando}
                 >
 
                     {cargando === 'facebook' ? (
 
-                        <ActivityIndicator
-                            color={colors.primary}
-                        />
+                        <ActivityIndicator color={colors.primary} />
 
                     ) : (
 
@@ -341,8 +342,6 @@ export default function LoginScreen() {
                     )}
 
                 </TouchableOpacity>
-
-                {/* REGISTRAR CUENTA */}
 
                 <View style={styles.registerContainer}>
 
@@ -370,6 +369,7 @@ export default function LoginScreen() {
             </Text>
 
         </ScrollView>
+
     );
 }
 
@@ -381,6 +381,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         backgroundColor: colors.background,
         padding: 24
+    },
+
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: colors.background
+    },
+
+    loadingText: {
+        color: colors.secondary,
+        marginTop: 15,
+        fontSize: 14
     },
 
     card: {

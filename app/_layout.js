@@ -1,22 +1,27 @@
 import { Stack } from 'expo-router';
+import { AuthProvider } from '../src/context/AuthContext';
 
 export default function Layout() {
 
     return (
 
-        <Stack screenOptions={{ headerShown: false }}>
+        <AuthProvider>
 
-            <Stack.Screen name="index" />
+            <Stack screenOptions={{ headerShown: false }}>
 
-            <Stack.Screen name="registro" />
+                <Stack.Screen name="index" />
 
-            <Stack.Screen name="verificacion" />
+                <Stack.Screen name="registro" />
 
-            <Stack.Screen name="oauth" />
+                <Stack.Screen name="verificacion" />
 
-            <Stack.Screen name="inicio" />
+                <Stack.Screen name="oauth" />
 
-        </Stack>
+                <Stack.Screen name="(private)" />
+
+            </Stack>
+
+        </AuthProvider>
 
     );
 }
