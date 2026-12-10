@@ -9,7 +9,15 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_AUTH_URL": "https://srv-autenticacion-mobile.onrender.com",
+        "EXPO_PUBLIC_GESTION_URL": "https://srv-gestion-xgv6.onrender.com",
+        "EXPO_PUBLIC_REPORTES_URL": "https://srv-reportes-3l8w.onrender.com"
+      }
     },
     "production": {
       "autoIncrement": true
