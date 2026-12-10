@@ -1,8 +1,11 @@
-// Dirección del microservicio de autenticación.
-export const AUTH_URL = process.env.EXPO_PUBLIC_AUTH_URL;
+export const AUTH_URL =
+    process.env.EXPO_PUBLIC_AUTH_URL ||
+    'https://srv-autenticacion-mobile.onrender.com';
 
-// Dirección del microservicio de gestión.
-export const GESTION_URL = process.env.EXPO_PUBLIC_GESTION_URL;
+export const GESTION_URL =
+    process.env.EXPO_PUBLIC_GESTION_URL ||
+    'https://srv-gestion-xgv6.onrender.com';
 
-// Dirección del microservicio de reportes.
-export const REPORTES_URL = process.env.EXPO_PUBLIC_REPORTES_URL;
+export const REPORTES_URL =
+    process.env.EXPO_PUBLIC_REPORTES_URL ||
+    'https://srv-reportes-3l8w.onrender.com';
